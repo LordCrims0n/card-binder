@@ -65,7 +65,8 @@ function registerHooks() {
     const actor = item.parent;
     if (actor) rerenderBinder(actor);
     if (userId !== game.user.id || !isCard(item) || !isPlayerCharacter(actor)) return;
-    if (!locationOf(item)) {
+    // Every arriving card starts in the Deck, even a copy of a card that was slotted somewhere else.
+    if (locationOf(item)?.where !== "pocket") {
       await item.setFlag(MOD, "loc", { where: "pocket" });
       ui.notifications.info(`${item.name} went into ${actor.name}'s Deck.`);
     }
