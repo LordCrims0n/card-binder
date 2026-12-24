@@ -19,7 +19,7 @@ function registerSettings() {
     scope: "world", config: true, type: String, default: "",
   });
   game.settings.register(MOD, "hideCards", {
-    name: "Hide binder cards from the inventory list", hint: "Cards in the Card Binder (pocket or slots) only show in the binder window.",
+    name: "Hide binder cards from the inventory list", hint: "Cards in the Prosperity Card Binder (Deck or slots) only show in the binder window.",
     scope: "world", config: true, type: Boolean, default: true,
     onChange: () => game.actors.forEach((a) => a.sheet?.rendered && a.sheet.render()),
   });
@@ -41,7 +41,7 @@ function decorateSheet(app, element) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "cb-open";
-    btn.innerHTML = `<i class="fa-solid fa-book-open"></i> Card Binder`;
+    btn.innerHTML = `<i class="fa-solid fa-book-open"></i> Prosperity Card Binder`;
     btn.addEventListener("click", (e) => { e.preventDefault(); BinderWindow.open(actor); });
     inv.prepend(btn);
   }
@@ -67,7 +67,7 @@ function registerHooks() {
     if (userId !== game.user.id || !isCard(item) || !isPlayerCharacter(actor)) return;
     if (!locationOf(item)) {
       await item.setFlag(MOD, "loc", { where: "pocket" });
-      ui.notifications.info(`${item.name} went into ${actor.name}'s Card Binder pocket.`);
+      ui.notifications.info(`${item.name} went into ${actor.name}'s Deck.`);
     }
     await syncPersistent(item);
   });
@@ -89,7 +89,7 @@ function registerHooks() {
   Hooks.on("getHeaderControlsDocumentSheetV2", (app, controls) => {
     const actor = app.document;
     if (!game.user.isGM || actor?.documentName !== "Actor" || actor.type !== "character") return;
-    controls.push({ icon: "fa-solid fa-book-open", label: "Give Card Binder", action: "cbGiveBinder", onClick: () => ensureBinder(actor) });
+    controls.push({ icon: "fa-solid fa-book-open", label: "Give Prosperity Card Binder", action: "cbGiveBinder", onClick: () => ensureBinder(actor) });
     controls.push({ icon: "fa-solid fa-ticket", label: "Give Prosperity Vouchers", action: "cbGiveVouchers", onClick: () => promptVouchers(actor) });
   });
 

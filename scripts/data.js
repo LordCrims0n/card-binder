@@ -1,7 +1,7 @@
 import { sizeOf, slotUsage } from "./rules.js";
 
 export const MOD = "card-binder";
-export const BINDER_NAME = "Card Binder";
+export const BINDER_NAME = "Prosperity Card Binder";
 export const BINDER_IMG = "icons/sundries/books/book-worn-brown.webp";
 
 export const isBinder = (item) => !!item?.getFlag?.(MOD, "binder");
@@ -51,7 +51,7 @@ export async function ensureBinder(actor) {
     name: BINDER_NAME,
     type: "loot",
     img: BINDER_IMG,
-    system: { description: { value: "<p>Your Card Binder. Open it from the button on your inventory to slot and use Prosperity Cards.</p>" } },
+    system: { description: { value: "<p>Your Prosperity Card Binder. Open it from the button on your inventory to slot and use Prosperity Cards.</p>" } },
     flags: { [MOD]: { binder: true } },
   }]);
   return made;

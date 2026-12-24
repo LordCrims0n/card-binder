@@ -1,4 +1,4 @@
-import { SLOT_SIZES, fittingSlots } from "./rules.js";
+import { SLOT_SIZES, SLOT_NAMES, fittingSlots } from "./rules.js";
 import { MOD, cardData, locationOf, slottedCards, pocketCards, actorUsage, binderOf, isCard } from "./data.js";
 import { esc, slotCard, removeCard, useCard, toPocket } from "./actions.js";
 
@@ -27,7 +27,7 @@ async function owned(actor, item) {
 export class BinderWindow extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     classes: ["cb-window"],
-    window: { title: "Card Binder", icon: "fa-solid fa-book-open", resizable: true },
+    window: { title: "Prosperity Card Binder", icon: "fa-solid fa-book-open", resizable: true },
     position: { width: 760, height: "auto" },
   };
 
@@ -42,7 +42,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
     return new BinderWindow(actor).render({ force: true });
   }
 
-  get title() { return `Card Binder: ${this.actor.name}`; }
+  get title() { return `Prosperity Card Binder: ${this.actor.name}`; }
 
   cardChip(item, { slotted, usage }) {
     const cd = cardData(item);
@@ -56,7 +56,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
       const fits = fittingSlots(cd.size, usage);
       const big = SLOT_SIZES.some((s) => s >= cd.size);
       controls = fits.length
-        ? `<select data-cb-action="slot" data-tooltip="Slot it"><option value="">Slot…</option>${fits.map((i) => `<option value="${i}">Slot ${i + 1} (size ${SLOT_SIZES[i]})</option>`).join("")}</select>`
+        ? `<select data-cb-action="slot" data-tooltip="Slot it"><option value="">Slot…</option>${fits.map((i) => `<option value="${i}">${esc(SLOT_NAMES[i])} (size ${SLOT_SIZES[i]})</option>`).join("")}</select>`
         : `<select disabled data-tooltip="${big ? "No slot has room for it right now" : "Bigger than any slot"}"><option>${big ? "No room" : "Too big"}</option></select>`;
     }
     return `<div class="cb-card" draggable="${!slotted}" data-item-id="${item.id}" style="--cb-color:${color}" data-tooltip="${tip}">
@@ -77,7 +77,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
     const slots = SLOT_SIZES.map((size, i) => {
       const cards = slotted.filter((c) => locationOf(c).slot === i);
       return `<div class="cb-slot" data-slot="${i}" style="--cb-w:${({ 1: 130, 2: 190, 3: 230, 4: 250, 10: 640 })[size] ?? 130}px">
-        <div class="cb-slot-head"><span>Slot ${i + 1}</span><span>${usage[i]} / ${size}</span></div>
+        <div class="cb-slot-head"><span>${esc(SLOT_NAMES[i])}</span><span>${usage[i]} / ${size}</span></div>
         <div class="cb-slot-body">${cards.map((c) => this.cardChip(c, { slotted: true, usage })).join("") || `<em>Drop a card (size ${size} or less)</em>`}</div>
       </div>`;
     }).join("");
@@ -86,13 +86,13 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
     return `<section class="cb-binder">
       <header class="cb-header">
         <img src="${esc(binderOf(actor)?.img ?? "icons/sundries/books/book-worn-brown.webp")}" alt="">
-        <div><h2>Card Binder</h2><p>${used} / 26 space used${combat ? ` · Cards used this round: ${usedThisRound} / ${capN}` : ""}</p></div>
+        <div><h2>Prosperity Card Binder</h2><p>${used} / 26 space used${combat ? ` · Cards used this round: ${usedThisRound} / ${capN}` : ""}</p></div>
         ${game.user.isGM ? `<button type="button" data-cb-action="vouchers"><i class="fa-solid fa-ticket"></i> Give vouchers</button>` : ""}
       </header>
       <div class="cb-page">${slots}</div>
       <div class="cb-pocket" data-pocket>
-        <h3><i class="fa-solid fa-box-archive"></i> Pocket <small>Unslotted cards. Drag one onto a slot, or pick a slot from its menu. Slotting is permanent until it's used.</small></h3>
-        <div class="cb-pocket-body">${pocket || "<em>Empty. New cards land here.</em>"}</div>
+        <h3><i class="fa-solid fa-layer-group"></i> Deck <small>Unslotted cards. Drag one onto a slot, or pick a slot from its menu. Slotting is permanent until it's used.</small></h3>
+        <div class="cb-pocket-body">${pocket || "<em>Empty. New cards land in your Deck.</em>"}</div>
         ${loose ? `<p class="cb-hint">In your inventory, not the binder: ${loose}</p>` : ""}
       </div>
     </section>`;
