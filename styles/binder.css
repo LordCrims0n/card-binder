@@ -1,0 +1,28 @@
+.cb-window .window-content { padding: 0.6rem; background: #1b1712; color: #eee3cc; }
+.cb-binder { display: flex; flex-direction: column; gap: 0.6rem; }
+.cb-header { display: flex; align-items: center; gap: 0.6rem; }
+.cb-header img { width: 52px; height: 52px; border: 2px solid #b08d57; border-radius: 6px; }
+.cb-header h2 { margin: 0; border: 0; font-family: "Modesto Condensed", serif; color: #e2c07a; letter-spacing: 0.05em; }
+.cb-header p { margin: 0; opacity: 0.85; }
+.cb-header button { margin-left: auto; width: auto; }
+.cb-page { display: grid; grid-template-columns: repeat(10, 1fr); gap: 0.4rem; padding: 0.5rem; border: 2px solid #5c4a30; border-radius: 8px; background: repeating-linear-gradient(0deg, #2a241b, #2a241b 22px, #2d261c 22px, #2d261c 23px); }
+.cb-slot { grid-column: span var(--cb-span, 1); min-height: 96px; border: 1px dashed #8a7350; border-radius: 6px; background: rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; }
+.cb-slot.cb-over, .cb-pocket.cb-over { outline: 2px solid #e2c07a; background: rgba(226, 192, 122, 0.12); }
+.cb-slot-head { display: flex; justify-content: space-between; font-size: 0.75rem; padding: 2px 4px; color: #e2c07a; }
+.cb-slot-body { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 3px; font-size: 0.75rem; }
+.cb-slot-body em, .cb-pocket-body em { opacity: 0.6; font-size: 0.75rem; }
+.cb-card { display: flex; align-items: center; gap: 4px; padding: 2px 4px; border: 2px solid var(--cb-color); border-radius: 5px; background: #120f0b; min-width: 0; }
+.cb-card img { width: 26px; height: 26px; border: 0; flex: none; }
+.cb-card .cb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-card .cb-size { flex: none; font-size: 0.7rem; padding: 0 5px; border-radius: 8px; background: var(--cb-color); color: #111; font-weight: bold; }
+.cb-card .cb-controls { display: flex; align-items: center; gap: 4px; flex: none; }
+.cb-card select { height: 22px; font-size: 0.75rem; max-width: 140px; }
+.cb-pocket { border: 1px solid #5c4a30; border-radius: 8px; padding: 0.4rem; }
+.cb-pocket h3 { margin: 0 0 0.3rem; border: 0; font-size: 0.95rem; color: #e2c07a; }
+.cb-pocket h3 small { font-weight: normal; opacity: 0.7; margin-left: 0.4rem; }
+.cb-pocket-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px; }
+.cb-hint { font-size: 0.75rem; opacity: 0.75; }
+.cb-loose { margin-right: 0.4rem; text-decoration: underline; cursor: pointer; }
+.cb-open { width: auto; margin: 0 0 0.4rem; }
+.cb-hidden { display: none !important; }
+.cb-chat .cb-voucher { font-size: 1.05em; }

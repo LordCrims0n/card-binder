@@ -1,24 +1,108 @@
-import { MOD, ensureBinder, isPlayerCharacter } from "./data.js";
+import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf } from "./data.js";
+import { syncPersistent, useAllowed, slotCard, removeCard, useCard, toPocket } from "./actions.js";
+import { BinderWindow, rerenderBinder } from "./binder-window.js";
+import { onChatMessage, grantVouchers, promptVouchers, voucherCurrencyId } from "./vouchers.js";
 
-const activeGM = () => game.users.activeGM ?? null;
-const iAmGM = () => game.user === activeGM();
+const iAmGM = () => game.user === game.users.activeGM;
+
+function registerSettings() {
+  game.settings.register(MOD, "roundCap", {
+    name: "Cards per round", hint: "How many cards a character may use in one combat round. No limit outside combat.",
+    scope: "world", config: true, type: Number, default: 3,
+  });
+  game.settings.register(MOD, "natVouchers", {
+    name: "Natural 20s pay a Prosperity Voucher", hint: "Every natural 20 a player character rolls (kept die only) pays 1 voucher.",
+    scope: "world", config: true, type: Boolean, default: true,
+  });
+  game.settings.register(MOD, "voucherCurrency", {
+    name: "Voucher currency id", hint: "Unboxing the Mystery special currency used for vouchers. Leave blank to use the one named \"Prosperity Voucher\".",
+    scope: "world", config: true, type: String, default: "",
+  });
+  game.settings.register(MOD, "hideCards", {
+    name: "Hide binder cards from the inventory list", hint: "Cards in the Card Binder (pocket or slots) only show in the binder window.",
+    scope: "world", config: true, type: Boolean, default: true,
+    onChange: () => game.actors.forEach((a) => a.sheet?.rendered && a.sheet.render()),
+  });
+}
 
 async function provisionBinders() {
   if (!iAmGM()) return;
   for (const actor of game.actors) if (isPlayerCharacter(actor)) await ensureBinder(actor);
 }
 
+/** Inventory button + hidden card rows on a player character's sheet. */
+function decorateSheet(app, element) {
+  const actor = app.document;
+  if (actor?.documentName !== "Actor" || actor.type !== "character") return;
+  const root = element instanceof HTMLElement ? element : element?.[0];
+  const inv = root?.querySelector(".tab[data-tab='inventory'], section[data-tab='inventory']");
+  if (!inv) return;
+  if (!inv.querySelector(".cb-open")) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cb-open";
+    btn.innerHTML = `<i class="fa-solid fa-book-open"></i> Card Binder`;
+    btn.addEventListener("click", (e) => { e.preventDefault(); BinderWindow.open(actor); });
+    inv.prepend(btn);
+  }
+  if (game.settings.get(MOD, "hideCards")) {
+    inv.querySelectorAll("[data-item-id]").forEach((row) => {
+      const it = actor.items.get(row.dataset.itemId);
+      if (it && isCard(it) && locationOf(it)) row.classList.add("cb-hidden");
+    });
+  }
+}
+
 function registerHooks() {
   Hooks.on("createActor", (actor) => { if (iAmGM() && isPlayerCharacter(actor)) ensureBinder(actor); });
-  // A character gets a player owner later than it's created: catch that too.
   Hooks.on("updateActor", (actor, changes) => {
     if (iAmGM() && "ownership" in changes && isPlayerCharacter(actor)) ensureBinder(actor);
+    rerenderBinder(actor);
   });
+
+  // New cards on a player character go into the binder's pocket.
+  Hooks.on("createItem", async (item, options, userId) => {
+    const actor = item.parent;
+    if (actor) rerenderBinder(actor);
+    if (userId !== game.user.id || !isCard(item) || !isPlayerCharacter(actor)) return;
+    if (!locationOf(item)) {
+      await item.setFlag(MOD, "loc", { where: "pocket" });
+      ui.notifications.info(`${item.name} went into ${actor.name}'s Card Binder pocket.`);
+    }
+    await syncPersistent(item);
+  });
+  Hooks.on("updateItem", (item) => item.parent && rerenderBinder(item.parent));
+  Hooks.on("deleteItem", (item) => item.parent && rerenderBinder(item.parent));
+  Hooks.on("updateCombat", (combat, changes) => {
+    if ("round" in changes) combat.combatants.forEach((c) => c.actor && rerenderBinder(c.actor));
+  });
+
+  // Cards are only used from the binder.
+  Hooks.on("dnd5e.preUseActivity", (activity) => {
+    const item = activity?.item;
+    if (!isCard(item) || useAllowed(item)) return;
+    ui.notifications.warn(`${item.name}: slot it in your Card Binder and use it from there.`);
+    return false;
+  });
+
+  Hooks.on("renderActorSheetV2", decorateSheet);
+  Hooks.on("getHeaderControlsDocumentSheetV2", (app, controls) => {
+    const actor = app.document;
+    if (!game.user.isGM || actor?.documentName !== "Actor" || actor.type !== "character") return;
+    controls.push({ icon: "fa-solid fa-book-open", label: "Give Card Binder", action: "cbGiveBinder", onClick: () => ensureBinder(actor) });
+    controls.push({ icon: "fa-solid fa-ticket", label: "Give Prosperity Vouchers", action: "cbGiveVouchers", onClick: () => promptVouchers(actor) });
+  });
+
+  Hooks.on("createChatMessage", onChatMessage);
 }
 
 function init() {
+  registerSettings();
   registerHooks();
-  globalThis.CardBinder = { MOD };
+  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, useCard, toPocket, grantVouchers, promptVouchers, voucherCurrencyId };
+  const mod = game.modules.get(MOD);
+  if (mod) mod.api = api;
+  globalThis.CardBinder = api;
 }
 
 async function ready() {

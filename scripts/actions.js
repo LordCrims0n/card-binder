@@ -1,0 +1,84 @@
+import { fitsSlot, roundCheck } from "./rules.js";
+import { MOD, cardData, locationOf, isCard, actorUsage } from "./data.js";
+
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+export async function chat(actor, html) {
+  return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="cb-chat">${html}</div>` });
+}
+
+/** A Persistent card's effects apply only while it's slotted; every other card's effects stay off. */
+export async function syncPersistent(item) {
+  const cd = cardData(item);
+  const on = cd?.kind === "persistent" && locationOf(item)?.where === "slot";
+  const updates = item.effects.filter((e) => e.disabled === on).map((e) => ({ _id: e.id, disabled: !on }));
+  if (updates.length) await item.updateEmbeddedDocuments("ActiveEffect", updates);
+}
+
+export async function toPocket(actor, item) {
+  if (!isCard(item)) return ui.notifications.warn(`${item.name} isn't a Prosperity Card.`);
+  if (locationOf(item)?.where === "slot") return ui.notifications.warn("Removing a slotted card destroys it. Use Remove instead.");
+  await item.setFlag(MOD, "loc", { where: "pocket" });
+  await syncPersistent(item);
+}
+
+/** Pocket → slot. A slotted card is committed: it only leaves by being used or destroyed. */
+export async function slotCard(actor, item, slotIndex) {
+  const cd = cardData(item);
+  if (!cd) { ui.notifications.warn(`${item.name} isn't a Prosperity Card.`); return false; }
+  if (locationOf(item)?.where === "slot") { ui.notifications.warn("That card is already slotted. Moving it would destroy it."); return false; }
+  if (!fitsSlot(cd.size, slotIndex, actorUsage(actor))) {
+    ui.notifications.warn(`${item.name} (size ${cd.size}) doesn't fit in slot ${slotIndex + 1}.`);
+    return false;
+  }
+  await item.setFlag(MOD, "loc", { where: "slot", slot: slotIndex });
+  await syncPersistent(item);
+  await chat(actor, `<p><i class="fa-solid fa-layer-group"></i> <strong>${esc(actor.name)}</strong> slots <strong>${esc(item.name)}</strong> into their Card Binder.</p>${
+    cd.kind === "persistent" ? `<p class="cb-hint">Persistent: its buff is active while it stays slotted.</p>` : ""}`);
+  return true;
+}
+
+export async function removeCard(actor, item) {
+  const ok = await foundry.applications.api.DialogV2.confirm({
+    window: { title: `Remove ${item.name}?` },
+    content: `<p>Taking a slotted card out <strong>destroys it</strong>${cardData(item)?.kind === "persistent" ? " and ends its buff" : ""}. This can't be undone.</p>`,
+    rejectClose: false,
+  });
+  if (!ok) return false;
+  await chat(actor, `<p><strong>${esc(actor.name)}</strong> tears <strong>${esc(item.name)}</strong> out of their Card Binder. It's destroyed.</p>`);
+  await item.delete();
+  return true;
+}
+
+/* ---------- using cards ---------- */
+
+let allowUse = null;
+/** True while the binder itself is running this card's 5e Use. */
+export const useAllowed = (item) => allowUse === item?.id;
+
+export async function useCard(actor, item) {
+  const cd = cardData(item);
+  if (!cd || locationOf(item)?.where !== "slot") { ui.notifications.warn("Only slotted cards can be used."); return false; }
+  if (cd.kind === "persistent") { ui.notifications.info(`${item.name} is Persistent: its buff is already active while it's slotted.`); return false; }
+  const combat = game.combat?.started ? game.combat : null;
+  const cap = Number(game.settings.get(MOD, "roundCap")) || 3;
+  const check = roundCheck(actor.getFlag(MOD, "round") ?? null, combat?.id ?? null, combat?.round ?? 0, cap);
+  if (!check.ok) { ui.notifications.warn(`${actor.name} has already used ${cap} cards this round.`); return false; }
+
+  const activity = item.system?.activities?.contents?.[0] ?? null;
+  let result = true;
+  if (activity) {
+    allowUse = item.id;
+    try { result = await activity.use({}, {}, {}); }
+    finally { allowUse = null; }
+    if (!result) return false; // cancelled: nothing spent
+  } else {
+    await chat(actor, `<h3>${esc(item.name)}</h3>${item.system?.description?.value ?? ""}`);
+  }
+  if (check.next) await actor.setFlag(MOD, "round", check.next);
+  await chat(actor, `<p><i class="fa-solid fa-bolt"></i> <strong>${esc(actor.name)}</strong> plays <strong>${esc(item.name)}</strong>. The card crumbles to glittering dust.</p>`);
+  const qty = Number(item.system?.quantity) || 1;
+  if (qty > 1) await item.update({ "system.quantity": qty - 1 });
+  else await item.delete();
+  return true;
+}
