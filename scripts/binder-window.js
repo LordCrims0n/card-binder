@@ -76,7 +76,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
     const usedThisRound = combat && st?.combatId === combat.id && st?.round === combat.round ? st.count : 0;
     const slots = SLOT_SIZES.map((size, i) => {
       const cards = slotted.filter((c) => locationOf(c).slot === i);
-      return `<div class="cb-slot" data-slot="${i}" style="--cb-span:${Math.min(size, 4)}">
+      return `<div class="cb-slot" data-slot="${i}" style="--cb-w:${({ 1: 130, 2: 190, 3: 230, 4: 250, 10: 640 })[size] ?? 130}px">
         <div class="cb-slot-head"><span>Slot ${i + 1}</span><span>${usage[i]} / ${size}</span></div>
         <div class="cb-slot-body">${cards.map((c) => this.cardChip(c, { slotted: true, usage })).join("") || `<em>Drop a card (size ${size} or less)</em>`}</div>
       </div>`;
