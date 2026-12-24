@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TIERS, SIZE, PRICE, SLOT_SIZES, sizeOf, slotUsage, fitsSlot, fittingSlots, roundCheck, naturalTwenties } from "../scripts/rules.js";
+import { TIERS, SIZE, PRICE, SLOT_SIZES, SLOT_NAMES, sizeOf, slotUsage, fitsSlot, fittingSlots, roundCheck, naturalTwenties } from "../scripts/rules.js";
 
 test("tiers, sizes, prices and layout match the design", () => {
   assert.deepEqual(TIERS, ["common", "uncommon", "rare", "epic", "heroic", "mythic", "relic", "legendary", "celestial"]);
@@ -48,4 +48,9 @@ test("natural 20 detection", () => {
   assert.equal(naturalTwenties([d([{ result: 19, active: true }])]), 0);
   assert.equal(naturalTwenties([]), 0);
   assert.equal(naturalTwenties(undefined), 0);
+});
+
+test("slot names (Arcana)", () => {
+  assert.deepEqual(SLOT_NAMES, ["The Spark", "The Coin", "The Key", "The Thread", "The Ember", "The Lantern", "The Mask", "The Crown", "The Tower", "The Grand Arcanum"]);
+  assert.equal(new Set(SLOT_NAMES).size, SLOT_SIZES.length);
 });

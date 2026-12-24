@@ -6,7 +6,7 @@ export const PRICE = { common: 1, uncommon: 3, rare: 5, epic: 10, heroic: 15, my
 /** One binder page: 10 slots, 26 space. A slot's size is a space budget shared by the cards in it. */
 export const SLOT_SIZES = [1, 1, 1, 1, 1, 2, 2, 3, 4, 10];
 /** Display name of each slot, in the same order as SLOT_SIZES. */
-export const SLOT_NAMES = SLOT_SIZES.map((_, i) => `Slot ${i + 1}`);
+export const SLOT_NAMES = ["The Spark", "The Coin", "The Key", "The Thread", "The Ember", "The Lantern", "The Mask", "The Crown", "The Tower", "The Grand Arcanum"];
 
 export function sizeOf(tier) {
   return SIZE[String(tier ?? "").toLowerCase()] ?? 1;
