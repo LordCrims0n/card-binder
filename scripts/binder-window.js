@@ -1,9 +1,9 @@
-import { SLOT_SIZES, SLOT_NAMES, fittingSlots } from "./rules.js";
-import { MOD, cardData, locationOf, slottedCards, pocketCards, actorUsage, binderOf, isCard } from "./data.js";
+import { SLOT_SIZES, SLOT_NAMES, BASE_SLOTS, fittingSlots } from "./rules.js";
+import { MOD, cardData, locationOf, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots } from "./data.js";
 import { esc, slotCard, removeCard, useCard, toPocket } from "./actions.js";
 
 export const TIER_COLORS = {
-  common: "#9aa0a6", uncommon: "#4caf50", rare: "#2196f3", epic: "#9c27b0", heroic: "#ff9800",
+  special: "#d4af37", common: "#9aa0a6", uncommon: "#4caf50", rare: "#2196f3", epic: "#9c27b0", heroic: "#ff9800",
   mythic: "#e91e63", relic: "#00bcd4", legendary: "#ffc107", celestial: "#f06292",
 };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -44,7 +44,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
 
   get title() { return `Prosperity Card Binder: ${this.actor.name}`; }
 
-  cardChip(item, { slotted, usage }) {
+  cardChip(item, { slotted, usage, unlocked }) {
     const cd = cardData(item);
     const color = TIER_COLORS[cd.tier] ?? "#d4af37";
     const tip = `${cap(cd.tier)} · size ${cd.size} · ${cd.kind === "persistent" ? "Persistent" : "One-shot"}<br>${esc(firstLine(item.system?.description?.value))}`;
@@ -53,11 +53,15 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
       controls = `${cd.kind === "oneshot" ? `<a data-cb-action="use" data-tooltip="Use (free)"><i class="fa-solid fa-bolt"></i></a>` : `<span class="cb-persist" data-tooltip="Persistent: active while slotted"><i class="fa-solid fa-infinity"></i></span>`}
         <a data-cb-action="remove" data-tooltip="Remove (destroys it)"><i class="fa-solid fa-trash"></i></a>`;
     } else {
-      const fits = fittingSlots(cd.size, usage);
-      const big = SLOT_SIZES.some((s) => s >= cd.size);
+      const fits = fittingSlots(cd.size, usage, unlocked, cd.tier);
+      const special = cd.tier === "special";
+      const anyOpenBigEnough = unlocked.some((i) => SLOT_SIZES[i] >= cd.size);
+      const [label, why] = special ? ["Base slots busy", "Special: needs all five base slots empty"]
+        : anyOpenBigEnough ? ["No room", "No unlocked slot has room for it right now"]
+        : ["Locked", "Unlock a bigger slot with an Arcana Page"];
       controls = fits.length
-        ? `<select data-cb-action="slot" data-tooltip="Slot it"><option value="">Slot…</option>${fits.map((i) => `<option value="${i}">${esc(SLOT_NAMES[i])} (size ${SLOT_SIZES[i]})</option>`).join("")}</select>`
-        : `<select disabled data-tooltip="${big ? "No slot has room for it right now" : "Bigger than any slot"}"><option>${big ? "No room" : "Too big"}</option></select>`;
+        ? `<select data-cb-action="slot" data-tooltip="Slot it"><option value="">Slot…</option>${fits.map((i) => `<option value="${i}">${special ? "Base slots (all five)" : `${esc(SLOT_NAMES[i])} (size ${SLOT_SIZES[i]})`}</option>`).join("")}</select>`
+        : `<select disabled data-tooltip="${why}"><option>${label}</option></select>`;
     }
     return `<div class="cb-card" draggable="${!slotted}" data-item-id="${item.id}" style="--cb-color:${color}" data-tooltip="${tip}">
       <img src="${esc(item.img)}" alt=""><span class="cb-name">${esc(item.name)}</span><span class="cb-size">${cd.size}</span>
@@ -68,25 +72,33 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
   async _renderHTML() {
     const actor = this.actor;
     const usage = actorUsage(actor);
+    const unlocked = unlockedSlots(actor);
     const slotted = slottedCards(actor);
     const used = usage.reduce((a, b) => a + b, 0);
     const combat = game.combat?.started ? game.combat : null;
     const capN = Number(game.settings.get(MOD, "roundCap")) || 3;
     const st = actor.getFlag(MOD, "round");
     const usedThisRound = combat && st?.combatId === combat.id && st?.round === combat.round ? st.count : 0;
-    const slots = SLOT_SIZES.map((size, i) => {
-      const cards = slotted.filter((c) => locationOf(c).slot === i);
-      return `<div class="cb-slot" data-slot="${i}" style="--cb-w:${({ 1: 130, 2: 190, 3: 230, 4: 250, 10: 640 })[size] ?? 130}px">
-        <div class="cb-slot-head"><span>${esc(SLOT_NAMES[i])}</span><span>${usage[i]} / ${size}</span></div>
-        <div class="cb-slot-body">${cards.map((c) => this.cardChip(c, { slotted: true, usage })).join("") || `<em>Drop a card (size ${size} or less)</em>`}</div>
+    const width = (size) => ({ 1: 130, 2: 190, 3: 230, 4: 250, 5: 690, 10: 640 })[size] ?? 130;
+    const special = slotted.find((c) => locationOf(c).span > 1);
+    const tile = (i, size, name, cards) => `<div class="cb-slot" data-slot="${i}" style="--cb-w:${width(size)}px">
+        <div class="cb-slot-head"><span>${esc(name)}</span><span>${cards.length ? size : usage[i]} / ${size}</span></div>
+        <div class="cb-slot-body">${cards.map((c) => this.cardChip(c, { slotted: true, usage, unlocked })).join("") || `<em>Drop a card (size ${size} or less)</em>`}</div>
       </div>`;
+    const slots = SLOT_SIZES.map((size, i) => {
+      if (special && BASE_SLOTS.includes(i)) return i === 0 ? tile(0, 5, `${SLOT_NAMES.slice(0, 5).join(" · ")}`, [special]).replace("cb-slot\"", "cb-slot cb-merged\"") : "";
+      if (!unlocked.includes(i)) return `<div class="cb-slot cb-locked" style="--cb-w:${width(size)}px" data-tooltip="Unlock with an Arcana Page">
+        <div class="cb-slot-head"><span>${esc(SLOT_NAMES[i])}</span><span>size ${size}</span></div>
+        <div class="cb-slot-body"><em><i class="fa-solid fa-lock"></i> Unlock with an Arcana Page</em></div></div>`;
+      return tile(i, size, SLOT_NAMES[i], slotted.filter((c) => locationOf(c).slot === i && !(locationOf(c).span > 1)));
     }).join("");
-    const pocket = pocketCards(actor).map((c) => this.cardChip(c, { slotted: false, usage })).join("");
+    const pocket = pocketCards(actor).map((c) => this.cardChip(c, { slotted: false, usage, unlocked })).join("");
     const loose = actor.items.filter((i) => isCard(i) && !locationOf(i)).map((c) => `<a class="cb-loose" data-item-id="${c.id}" data-cb-action="pocket">${esc(c.name)}</a>`).join("");
     return `<section class="cb-binder">
       <header class="cb-header">
         <img src="${esc(binderOf(actor)?.img ?? "icons/sundries/books/book-worn-brown.webp")}" alt="">
-        <div><h2>Prosperity Card Binder</h2><p>${used} / 26 space used${combat ? ` · Cards used this round: ${usedThisRound} / ${capN}` : ""}</p></div>
+        <div><h2>Prosperity Card Binder</h2><p>${used} / ${unlocked.reduce((a, i) => a + SLOT_SIZES[i], 0)} space used${combat ? ` · Cards used this round: ${usedThisRound} / ${capN}` : ""}</p></div>
+        <button type="button" data-cb-action="exchange" data-tooltip="Trade Prosperity Vouchers for Binder Shards"><i class="fa-solid fa-gem"></i> Exchange</button>
         ${game.user.isGM ? `<button type="button" data-cb-action="vouchers"><i class="fa-solid fa-ticket"></i> Give vouchers</button>` : ""}
       </header>
       <div class="cb-page">${slots}</div>
@@ -118,6 +130,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
         if (action === "remove") return it && removeCard(actor, it);
         if (action === "pocket") return it && toPocket(actor, it);
         if (action === "vouchers") return globalThis.CardBinder?.promptVouchers?.(actor);
+        if (action === "exchange") return globalThis.CardBinder?.promptExchange?.(actor);
       });
     });
     root.querySelectorAll(".cb-card[draggable='true']").forEach((chip) => chip.addEventListener("dragstart", (e) => {
@@ -134,7 +147,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
         await fn(await owned(actor, it));
       });
     };
-    root.querySelectorAll(".cb-slot").forEach((el) => dropOn(el, (it) => slotCard(actor, it, Number(el.dataset.slot))));
+    root.querySelectorAll(".cb-slot:not(.cb-locked)").forEach((el) => dropOn(el, (it) => slotCard(actor, it, Number(el.dataset.slot))));
     const pocketEl = root.querySelector("[data-pocket]");
     if (pocketEl) dropOn(pocketEl, (it) => toPocket(actor, it));
   }

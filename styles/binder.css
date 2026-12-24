@@ -4,7 +4,8 @@
 .cb-header img { width: 52px; height: 52px; border: 2px solid #b08d57; border-radius: 6px; }
 .cb-header h2 { margin: 0; border: 0; font-family: "Modesto Condensed", serif; color: #e2c07a; letter-spacing: 0.05em; }
 .cb-header p { margin: 0; opacity: 0.85; }
-.cb-header button { margin-left: auto; width: auto; }
+.cb-header button { width: auto; }
+.cb-header button:first-of-type { margin-left: auto; }
 .cb-page { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.5rem; border: 2px solid #5c4a30; border-radius: 8px; background: repeating-linear-gradient(0deg, #2a241b, #2a241b 22px, #2d261c 22px, #2d261c 23px); }
 .cb-slot { flex: 1 1 var(--cb-w, 130px); min-width: var(--cb-w, 130px); min-height: 84px; border: 1px dashed #8a7350; border-radius: 6px; background: rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; }
 .cb-slot.cb-over, .cb-pocket.cb-over { outline: 2px solid #e2c07a; background: rgba(226, 192, 122, 0.12); }
@@ -26,3 +27,6 @@
 .cb-open { width: auto; margin: 0 0 0.4rem; }
 .cb-hidden { display: none !important; }
 .cb-chat .cb-voucher { font-size: 1.05em; }
+.cb-slot.cb-locked { opacity: 0.45; border-style: solid; border-color: #4a3d2a; background: repeating-linear-gradient(45deg, rgba(0,0,0,0.35), rgba(0,0,0,0.35) 6px, rgba(0,0,0,0.2) 6px, rgba(0,0,0,0.2) 12px); }
+.cb-slot.cb-merged { border: 2px solid #d4af37; box-shadow: 0 0 8px rgba(212, 175, 55, 0.5); }
+.cb-header .cb-balances { font-size: 0.8rem; opacity: 0.85; }

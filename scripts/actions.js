@@ -1,5 +1,5 @@
 import { fitsSlot, roundCheck, SLOT_NAMES } from "./rules.js";
-import { MOD, cardData, locationOf, isCard, actorUsage } from "./data.js";
+import { MOD, cardData, locationOf, isCard, actorUsage, unlockedSlots } from "./data.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -29,11 +29,13 @@ export async function slotCard(actor, item, slotIndex) {
   const cd = cardData(item);
   if (!cd) { ui.notifications.warn(`${item.name} isn't a Prosperity Card.`); return false; }
   if (locationOf(item)?.where === "slot") { ui.notifications.warn("That card is already slotted. Moving it would destroy it."); return false; }
-  if (!fitsSlot(cd.size, slotIndex, actorUsage(actor))) {
-    ui.notifications.warn(`${item.name} (size ${cd.size}) doesn't fit in ${SLOT_NAMES[slotIndex] ?? `slot ${slotIndex + 1}`}.`);
+  if (!fitsSlot(cd.size, slotIndex, actorUsage(actor), unlockedSlots(actor), cd.tier)) {
+    ui.notifications.warn(cd.tier === "special"
+      ? `${item.name} is Special: it needs all five base slots empty.`
+      : `${item.name} (size ${cd.size}) doesn't fit in ${SLOT_NAMES[slotIndex] ?? `slot ${slotIndex + 1}`}.`);
     return false;
   }
-  await item.setFlag(MOD, "loc", { where: "slot", slot: slotIndex });
+  await item.setFlag(MOD, "loc", cd.tier === "special" ? { where: "slot", slot: 0, span: 5 } : { where: "slot", slot: slotIndex });
   await syncPersistent(item);
   await chat(actor, `<p><i class="fa-solid fa-layer-group"></i> <strong>${esc(actor.name)}</strong> slots <strong>${esc(item.name)}</strong> into their Prosperity Card Binder.</p>${
     cd.kind === "persistent" ? `<p class="cb-hint">Persistent: its buff is active while it stays slotted.</p>` : ""}`);

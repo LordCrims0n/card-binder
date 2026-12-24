@@ -1,7 +1,8 @@
-import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf } from "./data.js";
+import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards } from "./data.js";
 import { syncPersistent, useAllowed, slotCard, removeCard, useCard, toPocket } from "./actions.js";
 import { BinderWindow, rerenderBinder } from "./binder-window.js";
 import { onChatMessage, grantVouchers, promptVouchers, voucherCurrencyId } from "./vouchers.js";
+import { exchangeShards, promptExchange, handlePage, pageSlot } from "./upgrades.js";
 
 const iAmGM = () => game.user === game.users.activeGM;
 
@@ -18,6 +19,10 @@ function registerSettings() {
     name: "Voucher currency id", hint: "Unboxing the Mystery special currency used for vouchers. Leave blank to use the one named \"Prosperity Voucher\".",
     scope: "world", config: true, type: String, default: "",
   });
+  game.settings.register(MOD, "shardRate", {
+    name: "Vouchers per Binder Shard", hint: "How many Prosperity Vouchers one Binder Shard costs in the binder's Exchange.",
+    scope: "world", config: true, type: Number, default: 5,
+  });
   game.settings.register(MOD, "hideCards", {
     name: "Hide binder cards from the inventory list", hint: "Cards in the Prosperity Card Binder (Deck or slots) only show in the binder window.",
     scope: "world", config: true, type: Boolean, default: true,
@@ -27,25 +32,33 @@ function registerSettings() {
 
 async function provisionBinders() {
   if (!iAmGM()) return;
-  for (const actor of game.actors) if (isPlayerCharacter(actor)) await ensureBinder(actor);
+  for (const actor of game.actors) {
+    if (!isPlayerCharacter(actor)) continue;
+    await ensureBinder(actor);
+    // Cards sitting in a slot that's locked go back to the Deck.
+    const open = unlockedSlots(actor);
+    const stranded = slottedCards(actor).filter((c) => !(locationOf(c).span > 1) && !open.includes(locationOf(c).slot));
+    if (stranded.length) await actor.updateEmbeddedDocuments("Item", stranded.map((c) => ({ _id: c.id, [`flags.${MOD}.loc`]: { where: "pocket" } })));
+  }
 }
 
-/** Inventory button + hidden card rows on a player character's sheet. */
+/** Binder button on the Inventory and Details tabs, and hidden card rows, on a character sheet. */
 function decorateSheet(app, element) {
   const actor = app.document;
   if (actor?.documentName !== "Actor" || actor.type !== "character") return;
   const root = element instanceof HTMLElement ? element : element?.[0];
-  const inv = root?.querySelector(".tab[data-tab='inventory'], section[data-tab='inventory']");
-  if (!inv) return;
-  if (!inv.querySelector(".cb-open")) {
+  for (const tab of ["inventory", "details"]) {
+    const el = root?.querySelector(`.tab[data-tab='${tab}'], section[data-tab='${tab}']`);
+    if (!el || el.querySelector(".cb-open")) continue;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "cb-open";
     btn.innerHTML = `<i class="fa-solid fa-book-open"></i> Prosperity Card Binder`;
     btn.addEventListener("click", (e) => { e.preventDefault(); BinderWindow.open(actor); });
-    inv.prepend(btn);
+    el.prepend(btn);
   }
-  if (game.settings.get(MOD, "hideCards")) {
+  const inv = root?.querySelector(".tab[data-tab='inventory'], section[data-tab='inventory']");
+  if (inv && game.settings.get(MOD, "hideCards")) {
     inv.querySelectorAll("[data-item-id]").forEach((row) => {
       const it = actor.items.get(row.dataset.itemId);
       if (it && isCard(it) && locationOf(it)) row.classList.add("cb-hidden");
@@ -64,7 +77,9 @@ function registerHooks() {
   Hooks.on("createItem", async (item, options, userId) => {
     const actor = item.parent;
     if (actor) rerenderBinder(actor);
-    if (userId !== game.user.id || !isCard(item) || !isPlayerCharacter(actor)) return;
+    if (userId !== game.user.id || !isPlayerCharacter(actor)) return;
+    if (pageSlot(item) != null) return handlePage(item);
+    if (!isCard(item)) return;
     // Every arriving card starts in the Deck, even a copy of a card that was slotted somewhere else.
     if (locationOf(item)?.where !== "pocket") {
       await item.setFlag(MOD, "loc", { where: "pocket" });
@@ -100,7 +115,7 @@ function registerHooks() {
 function init() {
   registerSettings();
   registerHooks();
-  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, useCard, toPocket, grantVouchers, promptVouchers, voucherCurrencyId };
+  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, useCard, toPocket, grantVouchers, promptVouchers, voucherCurrencyId, exchangeShards, promptExchange };
   const mod = game.modules.get(MOD);
   if (mod) mod.api = api;
   globalThis.CardBinder = api;

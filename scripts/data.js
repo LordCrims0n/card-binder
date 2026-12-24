@@ -1,4 +1,4 @@
-import { sizeOf, slotUsage } from "./rules.js";
+import { sizeOf, slotUsage, BASE_SLOTS, SLOT_SIZES } from "./rules.js";
 
 export const MOD = "card-binder";
 export const BINDER_NAME = "Prosperity Card Binder";
@@ -40,7 +40,13 @@ export function pocketCards(actor) {
 
 /** Space used in each of the 10 slots. */
 export function actorUsage(actor) {
-  return slotUsage(slottedCards(actor).map((i) => ({ slot: locationOf(i).slot, size: cardData(i).size })));
+  return slotUsage(slottedCards(actor).map((i) => ({ slot: locationOf(i).slot, size: cardData(i).size, span: locationOf(i).span })));
+}
+
+/** Slots this actor can use: the five base slots plus any unlocked with Arcana Pages. */
+export function unlockedSlots(actor) {
+  const extra = (actor?.getFlag?.(MOD, "unlocked") ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < SLOT_SIZES.length);
+  return [...new Set([...BASE_SLOTS, ...extra])].sort((a, b) => a - b);
 }
 
 /** Give the actor a Card Binder if it has none. */
