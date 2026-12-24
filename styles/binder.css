@@ -28,5 +28,8 @@
 .cb-hidden { display: none !important; }
 .cb-chat .cb-voucher { font-size: 1.05em; }
 .cb-slot.cb-locked { opacity: 0.45; border-style: solid; border-color: #4a3d2a; background: repeating-linear-gradient(45deg, rgba(0,0,0,0.35), rgba(0,0,0,0.35) 6px, rgba(0,0,0,0.2) 6px, rgba(0,0,0,0.2) 12px); }
-.cb-slot.cb-merged { border: 2px solid #d4af37; box-shadow: 0 0 8px rgba(212, 175, 55, 0.5); }
+.cb-slot.cb-wheel { border: 2px solid #d4af37; background: radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.12), rgba(0, 0, 0, 0.3)); }
+.cb-slot.cb-wheel .cb-slot-head { color: #f3d37a; }
+.cb-slot.cb-wheel-on { box-shadow: 0 0 12px rgba(212, 175, 55, 0.7); }
+.cb-slot.cb-wheel-locked { opacity: 0.55; }
 .cb-header .cb-balances { font-size: 0.8rem; opacity: 0.85; }

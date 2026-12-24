@@ -10,6 +10,9 @@ export const SLOT_SIZES = [1, 1, 1, 1, 1, 2, 2, 3, 4, 10];
 export const BASE_SLOTS = [0, 1, 2, 3, 4];
 const ALL_SLOTS = SLOT_SIZES.map((_, i) => i);
 export const SLOT_NAMES = ["The Spark", "The Coin", "The Key", "The Thread", "The Ember", "The Lantern", "The Mask", "The Crown", "The Tower", "The Grand Arcanum"];
+/** The Wheel: an extra slot only Special cards fit. While it holds a card, every other slot is locked. */
+export const WHEEL = SLOT_SIZES.length;
+export const SLOT_NAMES_ALL = [...SLOT_NAMES, "The Wheel"];
 
 export function sizeOf(tier) {
   return SIZE[String(tier ?? "").toLowerCase()] ?? 1;
@@ -26,16 +29,17 @@ export function slotUsage(cards = []) {
   return used;
 }
 
-/** Special cards span the five base slots and need all of them empty. Other cards fit one unlocked slot with room. */
-export function fitsSlot(size, slotIndex, usage, unlocked = ALL_SLOTS, tier = "") {
-  if (tier === "special") return slotIndex === 0 && BASE_SLOTS.every((i) => unlocked.includes(i) && !(usage?.[i] > 0));
+/** Special cards fit only The Wheel (when it's empty). Other cards fit one unlocked slot with room, unless The Wheel is filled. */
+export function fitsSlot(size, slotIndex, usage, unlocked = ALL_SLOTS, tier = "", wheelFull = false) {
+  if (tier === "special") return slotIndex === WHEEL && !wheelFull;
+  if (wheelFull || slotIndex === WHEEL) return false;
   const cap = SLOT_SIZES[slotIndex];
   if (cap == null || !unlocked.includes(slotIndex)) return false;
   return size <= cap && (usage?.[slotIndex] ?? 0) + size <= cap;
 }
 
-export function fittingSlots(size, usage, unlocked = ALL_SLOTS, tier = "") {
-  return ALL_SLOTS.filter((i) => fitsSlot(size, i, usage, unlocked, tier));
+export function fittingSlots(size, usage, unlocked = ALL_SLOTS, tier = "", wheelFull = false) {
+  return [...ALL_SLOTS, WHEEL].filter((i) => fitsSlot(size, i, usage, unlocked, tier, wheelFull));
 }
 
 /**

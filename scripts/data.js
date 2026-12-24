@@ -1,4 +1,4 @@
-import { sizeOf, slotUsage, BASE_SLOTS, SLOT_SIZES } from "./rules.js";
+import { sizeOf, slotUsage, BASE_SLOTS, SLOT_SIZES, WHEEL } from "./rules.js";
 
 export const MOD = "card-binder";
 export const BINDER_NAME = "Prosperity Card Binder";
@@ -61,4 +61,9 @@ export async function ensureBinder(actor) {
     flags: { [MOD]: { binder: true } },
   }]);
   return made;
+}
+
+/** The Special card sitting in The Wheel, if any. While there is one, every other slot is locked. */
+export function wheelCard(actor) {
+  return slottedCards(actor).find((i) => locationOf(i).slot === WHEEL) ?? null;
 }

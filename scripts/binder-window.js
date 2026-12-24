@@ -1,5 +1,5 @@
-import { SLOT_SIZES, SLOT_NAMES, BASE_SLOTS, fittingSlots } from "./rules.js";
-import { MOD, cardData, locationOf, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots } from "./data.js";
+import { SLOT_SIZES, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL, fittingSlots } from "./rules.js";
+import { MOD, cardData, locationOf, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots, wheelCard } from "./data.js";
 import { esc, slotCard, removeCard, useCard, toPocket } from "./actions.js";
 
 export const TIER_COLORS = {
@@ -44,7 +44,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
 
   get title() { return `Prosperity Card Binder: ${this.actor.name}`; }
 
-  cardChip(item, { slotted, usage, unlocked }) {
+  cardChip(item, { slotted, usage, unlocked, wheel }) {
     const cd = cardData(item);
     const color = TIER_COLORS[cd.tier] ?? "#d4af37";
     const tip = `${cap(cd.tier)} · size ${cd.size} · ${cd.kind === "persistent" ? "Persistent" : "One-shot"}<br>${esc(firstLine(item.system?.description?.value))}`;
@@ -53,14 +53,14 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
       controls = `${cd.kind === "oneshot" ? `<a data-cb-action="use" data-tooltip="Use (free)"><i class="fa-solid fa-bolt"></i></a>` : `<span class="cb-persist" data-tooltip="Persistent: active while slotted"><i class="fa-solid fa-infinity"></i></span>`}
         <a data-cb-action="remove" data-tooltip="Remove (destroys it)"><i class="fa-solid fa-trash"></i></a>`;
     } else {
-      const fits = fittingSlots(cd.size, usage, unlocked, cd.tier);
+      const fits = fittingSlots(cd.size, usage, unlocked, cd.tier, !!wheel);
       const special = cd.tier === "special";
       const anyOpenBigEnough = unlocked.some((i) => SLOT_SIZES[i] >= cd.size);
-      const [label, why] = special ? ["Base slots busy", "Special: needs all five base slots empty"]
+      const [label, why] = wheel ? ["Wheel turning", `${wheel.name} is in The Wheel: the binder is locked until it's used`]
         : anyOpenBigEnough ? ["No room", "No unlocked slot has room for it right now"]
         : ["Locked", "Unlock a bigger slot with an Arcana Page"];
       controls = fits.length
-        ? `<select data-cb-action="slot" data-tooltip="Slot it"><option value="">Slot…</option>${fits.map((i) => `<option value="${i}">${special ? "Base slots (all five)" : `${esc(SLOT_NAMES[i])} (size ${SLOT_SIZES[i]})`}</option>`).join("")}</select>`
+        ? `<select data-cb-action="slot" data-tooltip="Slot it"><option value="">Slot…</option>${fits.map((i) => `<option value="${i}">${esc(SLOT_NAMES[i])}${special ? "" : ` (size ${SLOT_SIZES[i]})`}</option>`).join("")}</select>`
         : `<select disabled data-tooltip="${why}"><option>${label}</option></select>`;
     }
     return `<div class="cb-card" draggable="${!slotted}" data-item-id="${item.id}" style="--cb-color:${color}" data-tooltip="${tip}">
@@ -73,26 +73,29 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
     const actor = this.actor;
     const usage = actorUsage(actor);
     const unlocked = unlockedSlots(actor);
+    const wheel = wheelCard(actor);
     const slotted = slottedCards(actor);
     const used = usage.reduce((a, b) => a + b, 0);
     const combat = game.combat?.started ? game.combat : null;
     const capN = Number(game.settings.get(MOD, "roundCap")) || 3;
     const st = actor.getFlag(MOD, "round");
     const usedThisRound = combat && st?.combatId === combat.id && st?.round === combat.round ? st.count : 0;
-    const width = (size) => ({ 1: 130, 2: 190, 3: 230, 4: 250, 5: 690, 10: 640 })[size] ?? 130;
-    const special = slotted.find((c) => locationOf(c).span > 1);
-    const tile = (i, size, name, cards) => `<div class="cb-slot" data-slot="${i}" style="--cb-w:${width(size)}px">
-        <div class="cb-slot-head"><span>${esc(name)}</span><span>${cards.length ? size : usage[i]} / ${size}</span></div>
-        <div class="cb-slot-body">${cards.map((c) => this.cardChip(c, { slotted: true, usage, unlocked })).join("") || `<em>Drop a card (size ${size} or less)</em>`}</div>
+    const width = (size) => ({ 1: 130, 2: 190, 3: 230, 4: 250, 10: 640 })[size] ?? 130;
+    const tile = (i, size, name, cards) => `<div class="cb-slot${wheel ? " cb-wheel-locked" : ""}" data-slot="${i}" style="--cb-w:${width(size)}px"${wheel ? ` data-tooltip="Locked while The Wheel turns"` : ""}>
+        <div class="cb-slot-head"><span>${esc(name)}</span><span>${usage[i]} / ${size}</span></div>
+        <div class="cb-slot-body">${cards.map((c) => this.cardChip(c, { slotted: true, usage, unlocked, wheel })).join("") || `<em>${wheel ? `<i class="fa-solid fa-lock"></i> Locked while The Wheel turns` : `Drop a card (size ${size} or less)`}</em>`}</div>
       </div>`;
-    const slots = SLOT_SIZES.map((size, i) => {
-      if (special && BASE_SLOTS.includes(i)) return i === 0 ? tile(0, 5, `${SLOT_NAMES.slice(0, 5).join(" · ")}`, [special]).replace("cb-slot\"", "cb-slot cb-merged\"") : "";
+    const wheelTile = `<div class="cb-slot cb-wheel${wheel ? " cb-wheel-on" : ""}" data-slot="${WHEEL}" style="--cb-w:690px">
+        <div class="cb-slot-head"><span><i class="fa-solid fa-dharmachakra"></i> The Wheel</span><span>Special cards only</span></div>
+        <div class="cb-slot-body">${wheel ? this.cardChip(wheel, { slotted: true, usage, unlocked, wheel }) : `<em>Only a Special card fits here. While one turns The Wheel, the rest of the binder is locked.</em>`}</div>
+      </div>`;
+    const slots = wheelTile + SLOT_SIZES.map((size, i) => {
       if (!unlocked.includes(i)) return `<div class="cb-slot cb-locked" style="--cb-w:${width(size)}px" data-tooltip="Unlock with an Arcana Page">
         <div class="cb-slot-head"><span>${esc(SLOT_NAMES[i])}</span><span>size ${size}</span></div>
         <div class="cb-slot-body"><em><i class="fa-solid fa-lock"></i> Unlock with an Arcana Page</em></div></div>`;
-      return tile(i, size, SLOT_NAMES[i], slotted.filter((c) => locationOf(c).slot === i && !(locationOf(c).span > 1)));
+      return tile(i, size, SLOT_NAMES[i], slotted.filter((c) => locationOf(c).slot === i));
     }).join("");
-    const pocket = pocketCards(actor).map((c) => this.cardChip(c, { slotted: false, usage, unlocked })).join("");
+    const pocket = pocketCards(actor).map((c) => this.cardChip(c, { slotted: false, usage, unlocked, wheel })).join("");
     const loose = actor.items.filter((i) => isCard(i) && !locationOf(i)).map((c) => `<a class="cb-loose" data-item-id="${c.id}" data-cb-action="pocket">${esc(c.name)}</a>`).join("");
     return `<section class="cb-binder">
       <header class="cb-header">

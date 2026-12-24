@@ -1,3 +1,4 @@
+import { WHEEL } from "./rules.js";
 import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards } from "./data.js";
 import { syncPersistent, useAllowed, slotCard, removeCard, useCard, toPocket } from "./actions.js";
 import { BinderWindow, rerenderBinder } from "./binder-window.js";
@@ -35,10 +36,14 @@ async function provisionBinders() {
   for (const actor of game.actors) {
     if (!isPlayerCharacter(actor)) continue;
     await ensureBinder(actor);
-    // Cards sitting in a slot that's locked go back to the Deck.
-    const open = unlockedSlots(actor);
-    const stranded = slottedCards(actor).filter((c) => !(locationOf(c).span > 1) && !open.includes(locationOf(c).slot));
-    if (stranded.length) await actor.updateEmbeddedDocuments("Item", stranded.map((c) => ({ _id: c.id, [`flags.${MOD}.loc`]: { where: "pocket" } })));
+    // Special cards placed across the base slots (v1.1) move into The Wheel; cards in locked slots go back to the Deck.
+    const open = [...unlockedSlots(actor), WHEEL];
+    const fix = slottedCards(actor).flatMap((c) => {
+      const loc = locationOf(c);
+      if (loc.span > 1) return [{ _id: c.id, [`flags.${MOD}.loc`]: { where: "slot", slot: WHEEL } }];
+      return open.includes(loc.slot) ? [] : [{ _id: c.id, [`flags.${MOD}.loc`]: { where: "pocket" } }];
+    });
+    if (fix.length) await actor.updateEmbeddedDocuments("Item", fix);
   }
 }
 
