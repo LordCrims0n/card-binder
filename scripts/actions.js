@@ -13,6 +13,8 @@ export async function syncPersistent(item) {
   const on = cd?.kind === "persistent" && locationOf(item)?.where === "slot";
   const updates = item.effects.filter((e) => e.disabled === on).map((e) => ({ _id: e.id, disabled: !on }));
   if (updates.length) await item.updateEmbeddedDocuments("ActiveEffect", updates);
+  // dnd5e suppresses an unequipped item's effects, so a slotted Persistent card counts as equipped.
+  if ("equipped" in (item.system ?? {}) && item.system.equipped !== on) await item.update({ "system.equipped": on });
 }
 
 export async function toPocket(actor, item) {
