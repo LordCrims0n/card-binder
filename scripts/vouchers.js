@@ -2,44 +2,29 @@ import { naturalTwenties } from "./rules.js";
 import { MOD, isPlayerCharacter } from "./data.js";
 import { esc, chat } from "./actions.js";
 
-const CURRENCY_URL = "/modules/unboxing-mystery/scripts/core/currency.js";
-let currencyApi = null;
+/** Unboxing the Mystery keeps its currencies in GlitchSmith Library; use that library's public API. */
+const lib = () => game.modules.get("glitchsmith-lib")?.api?.currency ?? null;
 
-async function api() {
-  if (!currencyApi) {
-    try { currencyApi = await import(CURRENCY_URL); }
-    catch (err) { console.error(`${MOD} | couldn't load Unboxing the Mystery's currency functions`, err); currencyApi = {}; }
-  }
-  return currencyApi;
-}
-
-function listCurrencies(raw) {
-  if (Array.isArray(raw)) return raw;
-  if (raw && typeof raw === "object") return Object.entries(raw).map(([id, v]) => ({ id, ...(typeof v === "object" ? v : { name: String(v) }) }));
-  return [];
-}
-
-/** The Unboxing special currency used as Prosperity Vouchers: the setting, or the one named "Prosperity Voucher". */
+/** The special currency used as Prosperity Vouchers: the setting, or the one named "Prosperity Voucher". */
 export async function voucherCurrencyId() {
   const set = game.settings.get(MOD, "voucherCurrency");
   if (set) return set;
-  const { getSpecialCurrencies } = await api();
-  const found = listCurrencies(getSpecialCurrencies?.()).find((c) => /prosperity\s*voucher/i.test(c.name ?? c.label ?? ""));
-  return found?.id ?? null;
+  const cur = lib()?.getDefinitions?.()?.currencies ?? {};
+  return Object.entries(cur).find(([, c]) => c?.type === "virtual" && /prosperity\s*voucher/i.test(c?.name ?? ""))?.[0] ?? null;
 }
 
 let warned = false;
 export async function grantVouchers(actor, n, reason) {
   const id = await voucherCurrencyId();
-  const { getSpecialCurrencyBalance, setSpecialCurrencyBalance } = await api();
-  if (!id || !getSpecialCurrencyBalance || !setSpecialCurrencyBalance) {
-    if (!warned && game.user.isGM) ui.notifications.warn("Card Binder: set up a special currency named \"Prosperity Voucher\" in Unboxing the Mystery so vouchers can be paid.");
+  const api = lib();
+  if (!id || !api) {
+    if (!warned && game.user.isGM) ui.notifications.warn("Card Binder: add a special currency named \"Prosperity Voucher\" in Unboxing the Mystery so vouchers can be paid.");
     warned = true;
     return false;
   }
-  const before = Number(await getSpecialCurrencyBalance(actor, id)) || 0;
-  await setSpecialCurrencyBalance(actor, id, before + n);
-  await chat(actor, `<p class="cb-voucher"><i class="fa-solid fa-ticket"></i> <strong>${esc(actor.name)}</strong> earns <strong>${n} Prosperity Voucher${n === 1 ? "" : "s"}</strong>${reason ? ` for ${esc(reason)}` : ""}! <span class="cb-hint">(now ${before + n})</span></p>`);
+  await api.modifyBalance(actor.id, id, n, { source: MOD, reason: reason ?? "Prosperity Voucher" });
+  const after = Number(api.getBalance(actor.id, id)) || 0;
+  await chat(actor, `<p class="cb-voucher"><i class="fa-solid fa-ticket"></i> <strong>${esc(actor.name)}</strong> earns <strong>${n} Prosperity Voucher${n === 1 ? "" : "s"}</strong>${reason ? ` for ${esc(reason)}` : ""}! <span class="cb-hint">(now ${after})</span></p>`);
   return true;
 }
 
