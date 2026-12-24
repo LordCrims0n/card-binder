@@ -4,7 +4,7 @@ import { TIERS, SIZE, PRICE, SLOT_SIZES, SLOT_NAMES, sizeOf, slotUsage, fitsSlot
 
 test("tiers, sizes, prices and layout match the design", () => {
   assert.deepEqual(TIERS, ["common", "uncommon", "rare", "epic", "heroic", "mythic", "relic", "legendary", "celestial"]);
-  assert.deepEqual(SIZE, { common: 1, uncommon: 1, rare: 2, epic: 2, heroic: 3, mythic: 3, relic: 4, legendary: 6, celestial: 10 });
+  assert.deepEqual(SIZE, { common: 1, uncommon: 1, rare: 2, epic: 2, heroic: 3, mythic: 3, relic: 4, legendary: 6, celestial: 10, special: 5 });
   assert.deepEqual(PRICE, { common: 1, uncommon: 3, rare: 5, epic: 10, heroic: 15, mythic: 25, relic: 35, legendary: 45, celestial: 55 });
   assert.deepEqual(SLOT_SIZES, [1, 1, 1, 1, 1, 2, 2, 3, 4, 10]);
   assert.equal(SLOT_SIZES.reduce((a, b) => a + b), 26);
@@ -53,4 +53,22 @@ test("natural 20 detection", () => {
 test("slot names (Arcana)", () => {
   assert.deepEqual(SLOT_NAMES, ["The Spark", "The Coin", "The Key", "The Thread", "The Ember", "The Lantern", "The Mask", "The Crown", "The Tower", "The Grand Arcanum"]);
   assert.equal(new Set(SLOT_NAMES).size, SLOT_SIZES.length);
+});
+
+import { BASE_SLOTS } from "../scripts/rules.js";
+
+test("locked slots and Special cards", () => {
+  const empty = slotUsage([]);
+  const base = [0, 1, 2, 3, 4];
+  assert.deepEqual(BASE_SLOTS, base);
+  assert.equal(sizeOf("special"), 5);
+  assert.deepEqual(fittingSlots(5, empty, base, "special"), [0]);
+  assert.deepEqual(fittingSlots(5, slotUsage([{ slot: 2, size: 1 }]), base, "special"), []);
+  assert.deepEqual(fittingSlots(5, empty, [0, 1, 2, 3], "special"), []);
+  assert.deepEqual(fittingSlots(1, empty, base, "common"), [0, 1, 2, 3, 4]);
+  assert.deepEqual(fittingSlots(2, empty, base, "rare"), []);
+  assert.deepEqual(fittingSlots(2, empty, [...base, 6], "rare"), [6]);
+  assert.equal(fitsSlot(1, 5, empty, base, "common"), false);
+  assert.deepEqual(slotUsage([{ slot: 0, size: 5, span: 5 }]), [1, 1, 1, 1, 1, 0, 0, 0, 0, 0]);
+  assert.deepEqual(fittingSlots(1, slotUsage([{ slot: 0, size: 5, span: 5 }]), base, "common"), []);
 });

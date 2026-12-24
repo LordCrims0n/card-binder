@@ -1,32 +1,41 @@
 /* Pure Card Binder rules: no Foundry globals, so they can be unit-tested in Node. */
 
 export const TIERS = ["common", "uncommon", "rare", "epic", "heroic", "mythic", "relic", "legendary", "celestial"];
-export const SIZE = { common: 1, uncommon: 1, rare: 2, epic: 2, heroic: 3, mythic: 3, relic: 4, legendary: 6, celestial: 10 };
+export const SIZE = { common: 1, uncommon: 1, rare: 2, epic: 2, heroic: 3, mythic: 3, relic: 4, legendary: 6, celestial: 10, special: 5 };
 export const PRICE = { common: 1, uncommon: 3, rare: 5, epic: 10, heroic: 15, mythic: 25, relic: 35, legendary: 45, celestial: 55 };
 /** One binder page: 10 slots, 26 space. A slot's size is a space budget shared by the cards in it. */
 export const SLOT_SIZES = [1, 1, 1, 1, 1, 2, 2, 3, 4, 10];
 /** Display name of each slot, in the same order as SLOT_SIZES. */
+/** The five size-1 slots every binder starts with; the rest are unlocked with Arcana Pages. */
+export const BASE_SLOTS = [0, 1, 2, 3, 4];
+const ALL_SLOTS = SLOT_SIZES.map((_, i) => i);
 export const SLOT_NAMES = ["The Spark", "The Coin", "The Key", "The Thread", "The Ember", "The Lantern", "The Mask", "The Crown", "The Tower", "The Grand Arcanum"];
 
 export function sizeOf(tier) {
   return SIZE[String(tier ?? "").toLowerCase()] ?? 1;
 }
 
-/** Space used in each slot, from the slotted cards' { slot, size }. */
+/** Space used in each slot, from the slotted cards' { slot, size, span? }. A spanning card fills every slot it covers. */
 export function slotUsage(cards = []) {
   const used = SLOT_SIZES.map(() => 0);
-  for (const c of cards) if (Number.isInteger(c?.slot) && c.slot >= 0 && c.slot < used.length) used[c.slot] += Number(c.size) || 0;
+  for (const c of cards) {
+    if (!Number.isInteger(c?.slot) || c.slot < 0 || c.slot >= used.length) continue;
+    if (Number(c.span) > 1) { for (let i = c.slot; i < Math.min(used.length, c.slot + c.span); i++) used[i] = SLOT_SIZES[i]; }
+    else used[c.slot] += Number(c.size) || 0;
+  }
   return used;
 }
 
-export function fitsSlot(size, slotIndex, usage) {
+/** Special cards span the five base slots and need all of them empty. Other cards fit one unlocked slot with room. */
+export function fitsSlot(size, slotIndex, usage, unlocked = ALL_SLOTS, tier = "") {
+  if (tier === "special") return slotIndex === 0 && BASE_SLOTS.every((i) => unlocked.includes(i) && !(usage?.[i] > 0));
   const cap = SLOT_SIZES[slotIndex];
-  if (cap == null) return false;
+  if (cap == null || !unlocked.includes(slotIndex)) return false;
   return size <= cap && (usage?.[slotIndex] ?? 0) + size <= cap;
 }
 
-export function fittingSlots(size, usage) {
-  return SLOT_SIZES.map((_, i) => i).filter((i) => fitsSlot(size, i, usage));
+export function fittingSlots(size, usage, unlocked = ALL_SLOTS, tier = "") {
+  return ALL_SLOTS.filter((i) => fitsSlot(size, i, usage, unlocked, tier));
 }
 
 /**
