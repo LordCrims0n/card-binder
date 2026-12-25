@@ -112,7 +112,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
       <header class="cb-header">
         <img src="${esc(binderOf(actor)?.img ?? "icons/sundries/books/book-worn-brown.webp")}" alt="">
         <div><h2>Prosperity Card Binder</h2>${this.walletHTML()}<p>${used} / ${unlocked.reduce((a, i) => a + SLOT_SIZES[i], 0)} space used${combat ? ` · Cards used this round: ${usedThisRound} / ${capN}` : ""}</p></div>
-        <button type="button" data-cb-action="exchange" data-tooltip="Trade Prosperity Vouchers for Binder Shards"><i class="fa-solid fa-gem"></i> Exchange</button>
+        <button type="button" data-cb-action="exchange" data-tooltip="Trade Common Vouchers for Binder Shards"><i class="fa-solid fa-gem"></i> Exchange</button>
         ${game.user.isGM ? `<button type="button" data-cb-action="vouchers"><i class="fa-solid fa-ticket"></i> Give vouchers</button>` : ""}
       </header>
       <div class="cb-page">${slots}</div>

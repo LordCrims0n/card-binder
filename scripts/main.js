@@ -109,7 +109,7 @@ function registerHooks() {
     const actor = app.document;
     if (!game.user.isGM || actor?.documentName !== "Actor" || actor.type !== "character") return;
     controls.push({ icon: "fa-solid fa-book-open", label: "Give Prosperity Card Binder", action: "cbGiveBinder", onClick: () => ensureBinder(actor) });
-    controls.push({ icon: "fa-solid fa-ticket", label: "Give Prosperity Vouchers", action: "cbGiveVouchers", onClick: () => promptVouchers(actor) });
+    controls.push({ icon: "fa-solid fa-ticket", label: "Give vouchers", action: "cbGiveVouchers", onClick: () => promptVouchers(actor) });
   });
 
   Hooks.on("createChatMessage", onChatMessage);
