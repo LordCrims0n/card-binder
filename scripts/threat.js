@@ -1,6 +1,8 @@
 import { threatVouchersFor } from "./rules.js";
 import { MOD } from "./data.js";
 import { esc } from "./actions.js";
+import { specFor } from "./automation/catalog.js";
+import { automate, contextFor } from "./automation/engine.js";
 
 /** Threat Cards: the GM's own gacha. One currency, one pool, one GM-owned actor holding the hand. */
 export const THREAT_VOUCHER = "threat-voucher";
@@ -55,6 +57,7 @@ export async function grantThreat(n, reason) {
 export function onThreatChat(message) {
   if (game.user !== game.users.activeGM || !game.settings.get(MOD, "threatVouchers")) return;
   if (!message.rolls?.length) return;
+  if (message.getFlag?.(MOD, "auto")) return; // saves forced by a card don't pay
   const isGM = !!message.author?.isGM;
   const n = threatVouchersFor({ isGM, rolls: message.rolls });
   if (!n) return;
@@ -80,12 +83,38 @@ export function openThreatGacha() {
   return new GachaApp({ poolId: THREAT_POOL, actorId: actor.id }).render({ force: true });
 }
 
-/** Play a threat card: show it to the table, then spend one copy. */
+/** The creature a threat card is played on: the selected token, else a picker of the scene's tokens. */
+async function recipient() {
+  const sel = canvas?.tokens?.controlled?.[0];
+  if (sel?.actor) return sel;
+  const tokens = (canvas?.tokens?.placeables ?? []).filter((t) => t.actor);
+  if (!tokens.length) { ui.notifications.warn("There are no tokens on this scene to play the card on."); return null; }
+  const opts = tokens.sort((a, b) => a.document.disposition - b.document.disposition || a.name.localeCompare(b.name))
+    .map((t) => `<option value="${t.id}">${esc(t.name)}${t.document.disposition < 0 ? "" : t.document.disposition > 0 ? " (friendly)" : " (neutral)"}</option>`).join("");
+  const id = await foundry.applications.api.DialogV2.prompt({
+    window: { title: "Play on which creature?", icon: "fa-solid fa-skull" },
+    content: `<div class="form-group"><select name="t">${opts}</select></div><p class="hint">Tip: select a token first to skip this.</p>`,
+    ok: { label: "Play", callback: (_e, b) => b.form.elements.t.value },
+    rejectClose: false,
+  });
+  return id ? canvas.tokens.get(id) : null;
+}
+
+/** Play a threat card on a creature: do what it says, show it to the table, then spend one copy. */
 export async function playThreat(item) {
   const color = RARITY_COLORS[threatRarity(item)] ?? "#c0392b";
+  let note = "";
+  let on = null;
+  if (specFor("threat", item.name)) {
+    on = await recipient();
+    if (!on) return;
+    const res = await automate(contextFor("threat", item, on.actor, on));
+    if (!res.ok) return;
+    note = res.note;
+  }
   await ChatMessage.create({
     speaker: { alias: "Threat" },
-    content: `<div class="cb-chat cb-threat-play" style="--cb-color:${color}"><img src="${esc(item.img)}" width="48" height="48"><div><strong>${esc(item.name)}</strong><div>${item.system?.description?.value ?? ""}</div></div></div>`,
+    content: `<div class="cb-chat"><div class="cb-threat-play" style="--cb-color:${color}"><img src="${esc(item.img)}" width="48" height="48"><div><strong>${esc(item.name)}</strong>${on ? ` <span class="cb-hint">on ${esc(on.name)}</span>` : ""}<div>${item.system?.description?.value ?? ""}</div></div></div>${note ? `<p class="cb-auto"><i class="fa-solid fa-wand-magic-sparkles"></i> ${note}</p>` : ""}</div>`,
   });
   const qty = Number(item.system?.quantity) || 1;
   if (qty > 1) await item.update({ "system.quantity": qty - 1 });

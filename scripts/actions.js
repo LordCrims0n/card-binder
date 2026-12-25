@@ -1,4 +1,5 @@
 import { fitsSlot, roundCheck, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL } from "./rules.js";
+import { automate, contextFor, hasAutomation } from "./automation/engine.js";
 import { MOD, cardData, locationOf, isCard, actorUsage, unlockedSlots, wheelCard } from "./data.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -76,7 +77,13 @@ export async function useCard(actor, item) {
 
   const activity = item.system?.activities?.contents?.[0] ?? null;
   let result = true;
-  if (activity) {
+  let note = "";
+  if (hasAutomation("prosperity", item.name)) {
+    const res = await automate(contextFor("prosperity", item, actor));
+    if (!res.ok) return false; // cancelled or no valid target: nothing spent
+    note = res.note;
+    await chat(actor, `<div class="cb-threat-play" style="--cb-color:#d4af37"><img src="${esc(item.img)}" width="48" height="48"><div><strong>${esc(item.name)}</strong><div>${item.system?.description?.value ?? ""}</div></div></div>`);
+  } else if (activity) {
     allowUse = item.id;
     try { result = await activity.use({}, {}, {}); }
     finally { allowUse = null; }
@@ -85,7 +92,7 @@ export async function useCard(actor, item) {
     await chat(actor, `<h3>${esc(item.name)}</h3>${item.system?.description?.value ?? ""}`);
   }
   if (check.next) await actor.setFlag(MOD, "round", check.next);
-  await chat(actor, `<p><i class="fa-solid fa-bolt"></i> <strong>${esc(actor.name)}</strong> plays <strong>${esc(item.name)}</strong>. The card crumbles to glittering dust.</p>`);
+  await chat(actor, `<p><i class="fa-solid fa-bolt"></i> <strong>${esc(actor.name)}</strong> plays <strong>${esc(item.name)}</strong>. The card crumbles to glittering dust.</p>${note ? `<p class="cb-auto"><i class="fa-solid fa-wand-magic-sparkles"></i> ${note}</p>` : ""}`);
   const qty = Number(item.system?.quantity) || 1;
   if (qty > 1) await item.update({ "system.quantity": qty - 1 });
   else await item.delete();
