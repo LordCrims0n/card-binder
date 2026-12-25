@@ -67,10 +67,25 @@ export function naturalTwenties(rolls) {
   return n;
 }
 
-/** Voucher cards: each is worth exactly one pull of its tier, paid as that tier's price in Prosperity Vouchers. */
-export function pullValue(tier) {
-  return PRICE[String(tier ?? "").toLowerCase()] ?? 0;
+/** Every pool costs 1 voucher of its own tier. These are the voucher kinds (currency id: `voucher-<tier>`). */
+export const VOUCHER_TIERS = [...TIERS, "special"];
+
+/** Chance (%) of each voucher tier when a natural 20 pays out. Special is as common as Rare; higher tiers are very rare. */
+export const VOUCHER_ODDS = { common: 50, uncommon: 20, rare: 10, special: 10, epic: 5, heroic: 2.5, mythic: 1.2, relic: 0.7, legendary: 0.4, celestial: 0.2 };
+
+/** Pick a voucher tier from a roll in [0, 1). */
+export function rollVoucherTier(r) {
+  let acc = 0;
+  const total = Object.values(VOUCHER_ODDS).reduce((a, b) => a + b, 0);
+  for (const [tier, pct] of Object.entries(VOUCHER_ODDS)) {
+    acc += pct / total;
+    if (r < acc) return tier;
+  }
+  return "celestial";
 }
 
-/** Drop chance (%) of each tier's voucher card, in that tier's pool and every cheaper pool. Rarer tiers drop less. */
-export const VOUCHER_DROP = { common: 5, uncommon: 4, rare: 3, epic: 2, heroic: 1.5, mythic: 1, relic: 0.6, legendary: 0.3, celestial: 0.1 };
+/** The next tier up the ladder (Common → Uncommon … → Celestial), or null at the top. */
+export function nextTier(tier) {
+  const i = TIERS.indexOf(tier);
+  return i >= 0 && i < TIERS.length - 1 ? TIERS[i + 1] : null;
+}

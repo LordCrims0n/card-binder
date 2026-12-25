@@ -80,14 +80,20 @@ test("The Wheel: Special cards only, and it locks everything else", () => {
   assert.equal(fitsSlot(5, 0, empty, base, "special"), false);              // Special never goes in a normal slot
 });
 
-import { pullValue, VOUCHER_DROP } from "../scripts/rules.js";
+import { VOUCHER_TIERS, VOUCHER_ODDS, rollVoucherTier, nextTier } from "../scripts/rules.js";
 
-test("voucher cards: worth one pull of their tier, rarer for higher tiers", () => {
-  assert.equal(pullValue("common"), 1);
-  assert.equal(pullValue("rare"), 5);
-  assert.equal(pullValue("celestial"), 55);
-  assert.equal(pullValue("special"), 0);
-  assert.deepEqual(VOUCHER_DROP, { common: 5, uncommon: 4, rare: 3, epic: 2, heroic: 1.5, mythic: 1, relic: 0.6, legendary: 0.3, celestial: 0.1 });
-  const order = Object.keys(VOUCHER_DROP);
-  for (let i = 1; i < order.length; i++) assert.ok(VOUCHER_DROP[order[i]] < VOUCHER_DROP[order[i - 1]]);
+test("tier vouchers: odds, rolling and the ladder", () => {
+  assert.deepEqual(VOUCHER_TIERS, ["common", "uncommon", "rare", "epic", "heroic", "mythic", "relic", "legendary", "celestial", "special"]);
+  assert.deepEqual(VOUCHER_ODDS, { common: 50, uncommon: 20, rare: 10, special: 10, epic: 5, heroic: 2.5, mythic: 1.2, relic: 0.7, legendary: 0.4, celestial: 0.2 });
+  assert.equal(Math.round(Object.values(VOUCHER_ODDS).reduce((a, b) => a + b) * 10) / 10, 100);
+  assert.equal(VOUCHER_ODDS.special, VOUCHER_ODDS.rare);
+  assert.equal(rollVoucherTier(0), "common");
+  assert.equal(rollVoucherTier(0.4999), "common");
+  assert.equal(rollVoucherTier(0.5), "uncommon");
+  assert.equal(rollVoucherTier(0.75), "rare");
+  assert.equal(rollVoucherTier(0.85), "special");
+  assert.equal(rollVoucherTier(0.9999), "celestial");
+  assert.equal(nextTier("common"), "uncommon");
+  assert.equal(nextTier("legendary"), "celestial");
+  assert.equal(nextTier("celestial"), null);
 });

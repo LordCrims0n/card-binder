@@ -42,17 +42,24 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
     return new BinderWindow(actor).render({ force: true });
   }
 
+  walletHTML() {
+    const w = globalThis.CardBinder?.wallet?.(this.actor) ?? {};
+    const chips = Object.entries(w).filter(([, n]) => n > 0)
+      .map(([t, n]) => `<span class="cb-wallet-chip" style="--cb-color:${TIER_COLORS[t] ?? "#d4af37"}" data-tooltip="${cap(t)} Vouchers: 1 pull each from the ${cap(t)} gacha"><i class="fa-solid fa-ticket"></i> ${n} ${cap(t)}</span>`).join("");
+    return `<div class="cb-wallet">${chips || `<span class="cb-hint">No vouchers yet: roll a natural 20!</span>`}</div>`;
+  }
+
   get title() { return `Prosperity Card Binder: ${this.actor.name}`; }
 
   cardChip(item, { slotted, usage, unlocked, wheel }) {
     const cd = cardData(item);
     const color = TIER_COLORS[cd.tier] ?? "#d4af37";
     const tip = cd.kind === "voucher"
-      ? `${cap(cd.tier)} Voucher · worth one ${cap(cd.tier)} pull<br>Cash it in from your Deck.`
+      ? `${cap(cd.tier)} Voucher card · cash it in for 1 ${cap(cd.tier)} Voucher`
       : `${cap(cd.tier)} · size ${cd.size} · ${cd.kind === "persistent" ? "Persistent" : "One-shot"}<br>${esc(firstLine(item.system?.description?.value))}`;
     let controls;
     if (cd.kind === "voucher") {
-      controls = `<button type="button" class="cb-cash" data-cb-action="cash" data-tooltip="Add one ${cap(cd.tier)} pull's worth of Prosperity Vouchers"><i class="fa-solid fa-ticket"></i> Cash in</button>`;
+      controls = `<button type="button" class="cb-cash" data-cb-action="cash" data-tooltip="Add 1 ${cap(cd.tier)} Voucher to your wallet"><i class="fa-solid fa-ticket"></i> Cash in</button>`;
     } else if (slotted) {
       controls = `${cd.kind === "oneshot" ? `<a data-cb-action="use" data-tooltip="Use (free)"><i class="fa-solid fa-bolt"></i></a>` : `<span class="cb-persist" data-tooltip="Persistent: active while slotted"><i class="fa-solid fa-infinity"></i></span>`}
         <a data-cb-action="remove" data-tooltip="Remove (destroys it)"><i class="fa-solid fa-trash"></i></a>`;
@@ -104,7 +111,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
     return `<section class="cb-binder">
       <header class="cb-header">
         <img src="${esc(binderOf(actor)?.img ?? "icons/sundries/books/book-worn-brown.webp")}" alt="">
-        <div><h2>Prosperity Card Binder</h2><p>${used} / ${unlocked.reduce((a, i) => a + SLOT_SIZES[i], 0)} space used${combat ? ` · Cards used this round: ${usedThisRound} / ${capN}` : ""}</p></div>
+        <div><h2>Prosperity Card Binder</h2>${this.walletHTML()}<p>${used} / ${unlocked.reduce((a, i) => a + SLOT_SIZES[i], 0)} space used${combat ? ` · Cards used this round: ${usedThisRound} / ${capN}` : ""}</p></div>
         <button type="button" data-cb-action="exchange" data-tooltip="Trade Prosperity Vouchers for Binder Shards"><i class="fa-solid fa-gem"></i> Exchange</button>
         ${game.user.isGM ? `<button type="button" data-cb-action="vouchers"><i class="fa-solid fa-ticket"></i> Give vouchers</button>` : ""}
       </header>

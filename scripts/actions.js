@@ -1,4 +1,4 @@
-import { fitsSlot, roundCheck, pullValue, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL } from "./rules.js";
+import { fitsSlot, roundCheck, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL } from "./rules.js";
 import { MOD, cardData, locationOf, isCard, actorUsage, unlockedSlots, wheelCard } from "./data.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -92,13 +92,11 @@ export async function useCard(actor, item) {
   return true;
 }
 
-/** Voucher cards are cashed in straight from the Deck: worth one pull of their tier. No slot, no round cap. */
+/** Voucher cards are cashed in straight from the Deck for 1 voucher of their tier. No slot, no round cap. */
 export async function cashIn(actor, item) {
   const cd = cardData(item);
   if (cd?.kind !== "voucher") return false;
-  const n = pullValue(cd.tier);
-  const tier = cd.tier.charAt(0).toUpperCase() + cd.tier.slice(1);
-  const paid = await globalThis.CardBinder?.grantVouchers?.(actor, n, `${item.name} (one ${tier} pull)`);
+  const paid = await globalThis.CardBinder?.grantVouchers?.(actor, 1, `cashing in ${item.name}`, cd.tier);
   if (!paid) return false;
   const qty = Number(item.system?.quantity) || 1;
   if (qty > 1) await item.update({ "system.quantity": qty - 1 });

@@ -2,7 +2,7 @@ import { WHEEL } from "./rules.js";
 import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards } from "./data.js";
 import { syncPersistent, useAllowed, slotCard, removeCard, useCard, toPocket, cashIn } from "./actions.js";
 import { BinderWindow, rerenderBinder } from "./binder-window.js";
-import { onChatMessage, grantVouchers, promptVouchers, voucherCurrencyId } from "./vouchers.js";
+import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
 import { exchangeShards, promptExchange, handlePage, pageSlot } from "./upgrades.js";
 
 const iAmGM = () => game.user === game.users.activeGM;
@@ -13,16 +13,12 @@ function registerSettings() {
     scope: "world", config: true, type: Number, default: 3,
   });
   game.settings.register(MOD, "natVouchers", {
-    name: "Natural 20s pay a Prosperity Voucher", hint: "Every natural 20 a player character rolls (kept die only) pays 1 voucher.",
+    name: "Natural 20s pay a voucher", hint: "Every natural 20 a player character rolls (kept die only) pays 1 voucher of a random tier (Common 50%, Uncommon 20%, Rare 10%, Special 10%, Epic 5%, Heroic 2.5%, Mythic 1.2%, Relic 0.7%, Legendary 0.4%, Celestial 0.2%).",
     scope: "world", config: true, type: Boolean, default: true,
   });
-  game.settings.register(MOD, "voucherCurrency", {
-    name: "Voucher currency id", hint: "Unboxing the Mystery special currency used for vouchers. Leave blank to use the one named \"Prosperity Voucher\".",
-    scope: "world", config: true, type: String, default: "",
-  });
   game.settings.register(MOD, "shardRate", {
-    name: "Vouchers per Binder Shard", hint: "How many Prosperity Vouchers one Binder Shard costs in the binder's Exchange.",
-    scope: "world", config: true, type: Number, default: 5,
+    name: "Common Vouchers per Binder Shard", hint: "How many Common Vouchers one Binder Shard costs in the binder's Exchange.",
+    scope: "world", config: true, type: Number, default: 3,
   });
   game.settings.register(MOD, "hideCards", {
     name: "Hide binder cards from the inventory list", hint: "Cards in the Prosperity Card Binder (Deck or slots) only show in the binder window.",
@@ -122,7 +118,7 @@ function registerHooks() {
 function init() {
   registerSettings();
   registerHooks();
-  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, useCard, toPocket, grantVouchers, promptVouchers, voucherCurrencyId, exchangeShards, promptExchange, cashIn };
+  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, useCard, toPocket, grantVouchers, promptVouchers, wallet, exchangeShards, promptExchange, cashIn };
   const mod = game.modules.get(MOD);
   if (mod) mod.api = api;
   globalThis.CardBinder = api;

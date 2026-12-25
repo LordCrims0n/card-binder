@@ -35,3 +35,5 @@
 .cb-header .cb-balances { font-size: 0.8rem; opacity: 0.85; }
 .sheet-header-buttons .cb-open { width: 30px; min-width: 30px; height: 30px; margin: 0; padding: 0; }
 .cb-card .cb-cash { width: auto; height: 22px; line-height: 20px; padding: 0 8px; font-size: 0.75rem; }
+.cb-wallet { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
+.cb-wallet-chip { font-size: 0.75rem; padding: 0 6px; border-radius: 9px; border: 1px solid var(--cb-color); color: var(--cb-color); background: rgba(0,0,0,0.35); }
