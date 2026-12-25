@@ -5,6 +5,7 @@ import { BinderWindow, rerenderBinder } from "./binder-window.js";
 import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
 import { exchangeShards, promptExchange, handlePage, pageSlot } from "./upgrades.js";
 import { enforceLimit, patchGacha, decorateGacha } from "./gacha.js";
+import { registerAutomationHooks, listenSocket } from "./automation/engine.js";
 import { ThreatHand, threatActor, ensureThreatActor, onThreatChat, grantThreat, promptThreat, openThreatGacha, playThreat, addThreatButton } from "./threat.js";
 
 const iAmGM = () => game.user === game.users.activeGM;
@@ -128,6 +129,7 @@ function registerHooks() {
 
   Hooks.on("createChatMessage", onChatMessage);
   Hooks.on("createChatMessage", onThreatChat);
+  registerAutomationHooks();
 }
 
 function init() {
@@ -142,6 +144,7 @@ function init() {
 
 async function ready() {
   patchGacha();
+  listenSocket();
   await provisionBinders();
   if (iAmGM()) await ensureThreatActor();
 }

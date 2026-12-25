@@ -48,3 +48,5 @@
 .cb-threat-card button { flex: 0 0 auto; width: auto; }
 .cb-threat-play { display: flex; gap: 8px; align-items: flex-start; border-left: 4px solid var(--cb-color); padding-left: 6px; }
 .cb-threat-play img { border: none; }
+.cb-auto { margin: 4px 0 0; font-size: 0.95em; }
+.cb-auto i { color: #d4af37; }
