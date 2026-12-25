@@ -5,6 +5,7 @@ import { BinderWindow, rerenderBinder } from "./binder-window.js";
 import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
 import { exchangeShards, promptExchange, handlePage, pageSlot } from "./upgrades.js";
 import { enforceLimit, patchGacha, decorateGacha } from "./gacha.js";
+import { ThreatHand, threatActor, ensureThreatActor, onThreatChat, grantThreat, promptThreat, openThreatGacha, playThreat, addThreatButton } from "./threat.js";
 
 const iAmGM = () => game.user === game.users.activeGM;
 
@@ -24,6 +25,10 @@ function registerSettings() {
   game.settings.register(MOD, "limitCap", {
     name: "Cards per rare tier", hint: "How many cards each of Special, Mythic, Relic, Legendary and Celestial a character may hold at once (Deck and slots). Extras turn back into their voucher.",
     scope: "world", config: true, type: Number, default: 1,
+  });
+  game.settings.register(MOD, "threatVouchers", {
+    name: "Threat Vouchers from natural 1s and 20s", hint: "Every natural 1 a player rolls and every natural 20 a GM rolls (kept die only) gives the GM 1 Threat Voucher for the Threat gacha.",
+    scope: "world", config: true, type: Boolean, default: true,
   });
   game.settings.register(MOD, "hideCards", {
     name: "Hide binder cards from the inventory list", hint: "Cards in the Prosperity Card Binder (Deck or slots) only show in the binder window.",
@@ -98,6 +103,8 @@ function registerHooks() {
   });
   Hooks.on("updateItem", (item) => item.parent && rerenderBinder(item.parent));
   Hooks.on("deleteItem", (item) => item.parent && rerenderBinder(item.parent));
+  for (const h of ["createItem", "updateItem", "deleteItem"]) Hooks.on(h, (item) => { if (item.parent && item.parent === threatActor()) ThreatHand.rerender(); });
+  Hooks.on("getSceneControlButtons", addThreatButton);
   Hooks.on("updateCombat", (combat, changes) => {
     if ("round" in changes) combat.combatants.forEach((c) => c.actor && rerenderBinder(c.actor));
   });
@@ -120,12 +127,14 @@ function registerHooks() {
   });
 
   Hooks.on("createChatMessage", onChatMessage);
+  Hooks.on("createChatMessage", onThreatChat);
 }
 
 function init() {
   registerSettings();
   registerHooks();
-  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, useCard, toPocket, grantVouchers, promptVouchers, wallet, exchangeShards, promptExchange, cashIn };
+  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, useCard, toPocket, grantVouchers, promptVouchers, wallet, exchangeShards, promptExchange, cashIn,
+    threat: { open: () => ThreatHand.open(), gacha: openThreatGacha, grant: grantThreat, prompt: promptThreat, play: playThreat, actor: threatActor } };
   const mod = game.modules.get(MOD);
   if (mod) mod.api = api;
   globalThis.CardBinder = api;
@@ -134,6 +143,7 @@ function init() {
 async function ready() {
   patchGacha();
   await provisionBinders();
+  if (iAmGM()) await ensureThreatActor();
 }
 
 if (globalThis.game?.ready) { init(); ready(); }

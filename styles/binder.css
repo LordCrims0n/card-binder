@@ -37,3 +37,14 @@
 .cb-card .cb-cash { width: auto; height: 22px; line-height: 20px; padding: 0 8px; font-size: 0.75rem; }
 .cb-wallet { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
 .cb-wallet-chip { font-size: 0.75rem; padding: 0 6px; border-radius: 9px; border: 1px solid var(--cb-color); color: var(--cb-color); background: rgba(0,0,0,0.35); }
+
+/* Threat Hand (GM) */
+.cb-threat .cb-wallet { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cb-threat .cb-wallet button { flex: 0 0 auto; width: auto; }
+.cb-threat-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.cb-threat-card { display: flex; gap: 8px; align-items: center; padding: 6px; border-left: 4px solid var(--cb-color); border-radius: 4px; background: rgba(0,0,0,.08); }
+.cb-threat-card img { width: 44px; height: 44px; object-fit: cover; border: none; border-radius: 4px; }
+.cb-threat-text { flex: 1; min-width: 0; }
+.cb-threat-card button { flex: 0 0 auto; width: auto; }
+.cb-threat-play { display: flex; gap: 8px; align-items: flex-start; border-left: 4px solid var(--cb-color); padding-left: 6px; }
+.cb-threat-play img { border: none; }
