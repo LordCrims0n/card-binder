@@ -2,7 +2,7 @@ import { overLimit, LIMITED_TIERS } from "./rules.js";
 import { MOD, isCard, cardData } from "./data.js";
 import { esc, chat } from "./actions.js";
 import { grantVouchers, tierLabel } from "./vouchers.js";
-import { isThreatPool, ThreatHand } from "./threat.js";
+import { isThreatPool, ThreatHand, THREAT_POOL } from "./threat.js";
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const limitCap = () => Number(game.settings.get(MOD, "limitCap")) || 1;
@@ -51,6 +51,17 @@ export function patchGacha() {
   const guardedMulti = function (...args) {
     if (voucherTierOf(poolOf(this)) || isThreatPool(poolOf(this))) { ui.notifications.warn("Vouchers pull one card at a time."); return; }
     return multi.apply(this, args);
+  };
+  // Players never see the GM's Threat pool. (Unboxing refuses pulls from pools hidden from its list, so the pool stays listed and is filtered here.)
+  const prepare = GachaApp.prototype._prepareContext;
+  GachaApp.prototype._prepareContext = async function (...args) {
+    if (!game.user.isGM && this._selectedPoolId === THREAT_POOL) { this._selectedPoolId = null; this._view = "poolList"; }
+    const ctx = await prepare.apply(this, args);
+    if (!game.user.isGM && Array.isArray(ctx?.pools)) {
+      ctx.pools = ctx.pools.filter((p) => p.id !== THREAT_POOL);
+      ctx.hasPools = ctx.pools.length > 0;
+    }
+    return ctx;
   };
   guardedSingle.cbPatched = true;
   actions["pull-1"] = guardedSingle;
