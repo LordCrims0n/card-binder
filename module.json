@@ -2,7 +2,7 @@
   "id": "card-binder",
   "title": "Card Binder (Ardynn)",
   "description": "A Card Binder for D&D 5e: slot Prosperity Cards into 10 fixed-size slots, use them for free (3 per round), earn Prosperity Vouchers on natural 20s and spend them in Unboxing the Mystery gacha pools.",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "authors": [{ "name": "Dungeon Crawler Crimson (LordCrims0n)" }, { "name": "AI-created with Claude" }],
   "compatibility": { "minimum": "13", "verified": "14" },
   "relationships": {

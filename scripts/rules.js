@@ -89,3 +89,12 @@ export function nextTier(tier) {
   const i = TIERS.indexOf(tier);
   return i >= 0 && i < TIERS.length - 1 ? TIERS[i + 1] : null;
 }
+
+/** Tiers a player may only hold a limited number of cards of at once (Deck + slots). */
+export const LIMITED_TIERS = ["special", "mythic", "relic", "legendary", "celestial"];
+
+/** Would one more card of `tier` go over the limit, given the tiers of the cards already held? */
+export function overLimit(heldTiers, tier, cap = 1) {
+  if (!LIMITED_TIERS.includes(tier)) return false;
+  return heldTiers.filter((t) => t === tier).length >= cap;
+}

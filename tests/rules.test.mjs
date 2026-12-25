@@ -97,3 +97,15 @@ test("tier vouchers: odds, rolling and the ladder", () => {
   assert.equal(nextTier("legendary"), "celestial");
   assert.equal(nextTier("celestial"), null);
 });
+
+import { LIMITED_TIERS, overLimit } from "../scripts/rules.js";
+
+test("limited tiers: one card each of Special and Mythic–Celestial", () => {
+  assert.deepEqual(LIMITED_TIERS, ["special", "mythic", "relic", "legendary", "celestial"]);
+  assert.equal(overLimit([], "mythic"), false);
+  assert.equal(overLimit(["mythic"], "mythic"), true);
+  assert.equal(overLimit(["mythic"], "relic"), false);
+  assert.equal(overLimit(["rare", "rare", "rare"], "rare"), false);       // unlimited tiers
+  assert.equal(overLimit(["special"], "special"), true);
+  assert.equal(overLimit(["celestial"], "celestial", 2), false);         // cap is a setting
+});

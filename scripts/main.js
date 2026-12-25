@@ -4,6 +4,7 @@ import { syncPersistent, useAllowed, slotCard, removeCard, useCard, toPocket, ca
 import { BinderWindow, rerenderBinder } from "./binder-window.js";
 import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
 import { exchangeShards, promptExchange, handlePage, pageSlot } from "./upgrades.js";
+import { enforceLimit, patchGacha, decorateGacha } from "./gacha.js";
 
 const iAmGM = () => game.user === game.users.activeGM;
 
@@ -19,6 +20,10 @@ function registerSettings() {
   game.settings.register(MOD, "shardRate", {
     name: "Common Vouchers per Binder Shard", hint: "How many Common Vouchers one Binder Shard costs in the binder's Exchange.",
     scope: "world", config: true, type: Number, default: 3,
+  });
+  game.settings.register(MOD, "limitCap", {
+    name: "Cards per rare tier", hint: "How many cards each of Special, Mythic, Relic, Legendary and Celestial a character may hold at once (Deck and slots). Extras turn back into their voucher.",
+    scope: "world", config: true, type: Number, default: 1,
   });
   game.settings.register(MOD, "hideCards", {
     name: "Hide binder cards from the inventory list", hint: "Cards in the Prosperity Card Binder (Deck or slots) only show in the binder window.",
@@ -83,6 +88,7 @@ function registerHooks() {
     if (userId !== game.user.id || !isPlayerCharacter(actor)) return;
     if (pageSlot(item) != null) return handlePage(item);
     if (!isCard(item)) return;
+    if (await enforceLimit(actor, item)) return;
     // Every arriving card starts in the Deck, even a copy of a card that was slotted somewhere else.
     if (locationOf(item)?.where !== "pocket") {
       await item.setFlag(MOD, "loc", { where: "pocket" });
@@ -105,6 +111,7 @@ function registerHooks() {
   });
 
   Hooks.on("renderActorSheetV2", decorateSheet);
+  Hooks.on("renderApplicationV2", decorateGacha);
   Hooks.on("getHeaderControlsDocumentSheetV2", (app, controls) => {
     const actor = app.document;
     if (!game.user.isGM || actor?.documentName !== "Actor" || actor.type !== "character") return;
@@ -125,6 +132,7 @@ function init() {
 }
 
 async function ready() {
+  patchGacha();
   await provisionBinders();
 }
 
