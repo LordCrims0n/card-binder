@@ -66,3 +66,11 @@ export function naturalTwenties(rolls) {
   }
   return n;
 }
+
+/** Voucher cards: each is worth exactly one pull of its tier, paid as that tier's price in Prosperity Vouchers. */
+export function pullValue(tier) {
+  return PRICE[String(tier ?? "").toLowerCase()] ?? 0;
+}
+
+/** Drop chance (%) of each tier's voucher card, in that tier's pool and every cheaper pool. Rarer tiers drop less. */
+export const VOUCHER_DROP = { common: 5, uncommon: 4, rare: 3, epic: 2, heroic: 1.5, mythic: 1, relic: 0.6, legendary: 0.3, celestial: 0.1 };

@@ -1,4 +1,4 @@
-import { fitsSlot, roundCheck, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL } from "./rules.js";
+import { fitsSlot, roundCheck, pullValue, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL } from "./rules.js";
 import { MOD, cardData, locationOf, isCard, actorUsage, unlockedSlots, wheelCard } from "./data.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,6 +28,7 @@ export async function toPocket(actor, item) {
 export async function slotCard(actor, item, slotIndex) {
   const cd = cardData(item);
   if (!cd) { ui.notifications.warn(`${item.name} isn't a Prosperity Card.`); return false; }
+  if (cd.kind === "voucher") { ui.notifications.info(`${item.name} isn't slotted: cash it in from your Deck.`); return false; }
   if (locationOf(item)?.where === "slot") { ui.notifications.warn("That card is already slotted. Moving it would destroy it."); return false; }
   const wheel = wheelCard(actor);
   if (cd.tier === "special") slotIndex = WHEEL;
@@ -85,6 +86,20 @@ export async function useCard(actor, item) {
   }
   if (check.next) await actor.setFlag(MOD, "round", check.next);
   await chat(actor, `<p><i class="fa-solid fa-bolt"></i> <strong>${esc(actor.name)}</strong> plays <strong>${esc(item.name)}</strong>. The card crumbles to glittering dust.</p>`);
+  const qty = Number(item.system?.quantity) || 1;
+  if (qty > 1) await item.update({ "system.quantity": qty - 1 });
+  else await item.delete();
+  return true;
+}
+
+/** Voucher cards are cashed in straight from the Deck: worth one pull of their tier. No slot, no round cap. */
+export async function cashIn(actor, item) {
+  const cd = cardData(item);
+  if (cd?.kind !== "voucher") return false;
+  const n = pullValue(cd.tier);
+  const tier = cd.tier.charAt(0).toUpperCase() + cd.tier.slice(1);
+  const paid = await globalThis.CardBinder?.grantVouchers?.(actor, n, `${item.name} (one ${tier} pull)`);
+  if (!paid) return false;
   const qty = Number(item.system?.quantity) || 1;
   if (qty > 1) await item.update({ "system.quantity": qty - 1 });
   else await item.delete();

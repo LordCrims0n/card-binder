@@ -7,12 +7,13 @@ export const BINDER_IMG = "icons/sundries/books/book-worn-brown.webp";
 export const isBinder = (item) => !!item?.getFlag?.(MOD, "binder");
 export const isCard = (item) => !!item?.flags?.[MOD]?.card;
 
-/** { tier, kind, size } for a Prosperity Card, or null. kind is "oneshot" or "persistent". */
+/** { tier, kind, size } for a Prosperity Card, or null. kind is "oneshot", "persistent" or "voucher". */
 export function cardData(item) {
   const c = item?.flags?.[MOD]?.card;
   if (!c) return null;
   const tier = String(c.tier ?? "common").toLowerCase();
-  return { tier, kind: c.kind === "persistent" ? "persistent" : "oneshot", size: sizeOf(tier) };
+  const kind = ["persistent", "voucher"].includes(c.kind) ? c.kind : "oneshot";
+  return { tier, kind, size: sizeOf(tier) };
 }
 
 /** { where: "pocket" } or { where: "slot", slot } for a card in the binder; null when it's loose. */

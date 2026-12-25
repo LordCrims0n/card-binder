@@ -79,3 +79,15 @@ test("The Wheel: Special cards only, and it locks everything else", () => {
   assert.equal(fitsSlot(1, WHEEL, empty, base, "common"), false);           // only Special cards go in
   assert.equal(fitsSlot(5, 0, empty, base, "special"), false);              // Special never goes in a normal slot
 });
+
+import { pullValue, VOUCHER_DROP } from "../scripts/rules.js";
+
+test("voucher cards: worth one pull of their tier, rarer for higher tiers", () => {
+  assert.equal(pullValue("common"), 1);
+  assert.equal(pullValue("rare"), 5);
+  assert.equal(pullValue("celestial"), 55);
+  assert.equal(pullValue("special"), 0);
+  assert.deepEqual(VOUCHER_DROP, { common: 5, uncommon: 4, rare: 3, epic: 2, heroic: 1.5, mythic: 1, relic: 0.6, legendary: 0.3, celestial: 0.1 });
+  const order = Object.keys(VOUCHER_DROP);
+  for (let i = 1; i < order.length; i++) assert.ok(VOUCHER_DROP[order[i]] < VOUCHER_DROP[order[i - 1]]);
+});

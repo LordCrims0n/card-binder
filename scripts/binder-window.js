@@ -1,6 +1,6 @@
 import { SLOT_SIZES, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL, fittingSlots } from "./rules.js";
 import { MOD, cardData, locationOf, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots, wheelCard } from "./data.js";
-import { esc, slotCard, removeCard, useCard, toPocket } from "./actions.js";
+import { esc, slotCard, removeCard, useCard, toPocket, cashIn } from "./actions.js";
 
 export const TIER_COLORS = {
   special: "#d4af37", common: "#9aa0a6", uncommon: "#4caf50", rare: "#2196f3", epic: "#9c27b0", heroic: "#ff9800",
@@ -47,9 +47,13 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
   cardChip(item, { slotted, usage, unlocked, wheel }) {
     const cd = cardData(item);
     const color = TIER_COLORS[cd.tier] ?? "#d4af37";
-    const tip = `${cap(cd.tier)} · size ${cd.size} · ${cd.kind === "persistent" ? "Persistent" : "One-shot"}<br>${esc(firstLine(item.system?.description?.value))}`;
+    const tip = cd.kind === "voucher"
+      ? `${cap(cd.tier)} Voucher · worth one ${cap(cd.tier)} pull<br>Cash it in from your Deck.`
+      : `${cap(cd.tier)} · size ${cd.size} · ${cd.kind === "persistent" ? "Persistent" : "One-shot"}<br>${esc(firstLine(item.system?.description?.value))}`;
     let controls;
-    if (slotted) {
+    if (cd.kind === "voucher") {
+      controls = `<button type="button" class="cb-cash" data-cb-action="cash" data-tooltip="Add one ${cap(cd.tier)} pull's worth of Prosperity Vouchers"><i class="fa-solid fa-ticket"></i> Cash in</button>`;
+    } else if (slotted) {
       controls = `${cd.kind === "oneshot" ? `<a data-cb-action="use" data-tooltip="Use (free)"><i class="fa-solid fa-bolt"></i></a>` : `<span class="cb-persist" data-tooltip="Persistent: active while slotted"><i class="fa-solid fa-infinity"></i></span>`}
         <a data-cb-action="remove" data-tooltip="Remove (destroys it)"><i class="fa-solid fa-trash"></i></a>`;
     } else {
@@ -64,7 +68,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
         : `<select disabled data-tooltip="${why}"><option>${label}</option></select>`;
     }
     return `<div class="cb-card" draggable="${!slotted}" data-item-id="${item.id}" style="--cb-color:${color}" data-tooltip="${tip}">
-      <img src="${esc(item.img)}" alt=""><span class="cb-name">${esc(item.name)}</span><span class="cb-size">${cd.size}</span>
+      <img src="${esc(item.img)}" alt=""><span class="cb-name">${esc(item.name)}</span><span class="cb-size">${cd.kind === "voucher" ? `<i class="fa-solid fa-ticket"></i>` : cd.size}</span>
       <span class="cb-controls"><a data-cb-action="show" data-tooltip="Show"><i class="fa-solid fa-eye"></i></a>${controls}</span>
     </div>`;
   }
@@ -130,6 +134,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
         const it = itemOf(el);
         if (action === "show") return it?.sheet.render(true);
         if (action === "use") return it && useCard(actor, it);
+        if (action === "cash") return it && cashIn(actor, it);
         if (action === "remove") return it && removeCard(actor, it);
         if (action === "pocket") return it && toPocket(actor, it);
         if (action === "vouchers") return globalThis.CardBinder?.promptVouchers?.(actor);

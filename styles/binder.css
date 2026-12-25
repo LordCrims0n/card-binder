@@ -34,3 +34,4 @@
 .cb-slot.cb-wheel-locked { opacity: 0.55; }
 .cb-header .cb-balances { font-size: 0.8rem; opacity: 0.85; }
 .sheet-header-buttons .cb-open { width: 30px; min-width: 30px; height: 30px; margin: 0; padding: 0; }
+.cb-card .cb-cash { width: auto; height: 22px; line-height: 20px; padding: 0 8px; font-size: 0.75rem; }
