@@ -21,7 +21,11 @@ async function exec(msg) {
     case "createEffects": return doc.createEmbeddedDocuments("ActiveEffect", msg.data);
     case "delete": return doc.delete();
     case "update": return doc.update(msg.data, msg.options ?? {});
-    case "status": return doc.toggleStatusEffect(msg.id, { active: msg.active });
+    case "status": {
+      // Other modules (DAS) may add or clear the same status on their own; never fail on a race.
+      if (doc.statuses?.has(msg.id) === !!msg.active) return;
+      try { return await doc.toggleStatusEffect(msg.id, { active: msg.active }); } catch (err) { console.warn("Card Binder | status", msg.id, err); return; }
+    }
     case "shortRest": return doc.shortRest({ dialog: false, chat: true, autoHD: true });
   }
 }
@@ -161,7 +165,10 @@ async function heal(actor, amount) {
   const data = { "system.attributes.hp.value": Math.min(hp.max, hp.value + amount) };
   if (hp.value <= 0 && amount > 0) Object.assign(data, { "system.attributes.death.success": 0, "system.attributes.death.failure": 0 });
   await write({ op: "update", uuid: actor.uuid, data });
-  if (hp.value <= 0 && amount > 0) for (const s of ["unconscious", "dead"]) if (actor.statuses.has(s)) await write({ op: "status", uuid: actor.uuid, id: s, active: false });
+  if (hp.value <= 0 && amount > 0) {
+    await new Promise((r) => setTimeout(r, 250)); // let DAS react to the HP change first
+    for (const s of ["unconscious", "dead"]) if (actor.statuses.has(s)) await write({ op: "status", uuid: actor.uuid, id: s, active: false });
+  }
 }
 
 async function giveTemp(actor, amount) {
