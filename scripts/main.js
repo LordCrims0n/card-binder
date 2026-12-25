@@ -47,20 +47,22 @@ async function provisionBinders() {
   }
 }
 
-/** Binder button on the Inventory and Details tabs, and hidden card rows, on a character sheet. */
+/** Binder button beside the rest buttons, and hidden card rows, on a character sheet. */
 function decorateSheet(app, element) {
   const actor = app.document;
   if (actor?.documentName !== "Actor" || actor.type !== "character") return;
   const root = element instanceof HTMLElement ? element : element?.[0];
-  for (const tab of ["inventory", "details"]) {
-    const el = root?.querySelector(`.tab[data-tab='${tab}'], section[data-tab='${tab}']`);
-    if (!el || el.querySelector(".cb-open")) continue;
+  // A small book button next to Short Rest / Long Rest in the sheet header (visible on every tab).
+  const rests = root?.querySelector(".sheet-header-buttons");
+  if (rests && !rests.querySelector(".cb-open")) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "cb-open";
-    btn.innerHTML = `<i class="fa-solid fa-book-open"></i> Prosperity Card Binder`;
+    btn.className = "cb-open gold-button";
+    btn.dataset.tooltip = "Prosperity Card Binder";
+    btn.setAttribute("aria-label", "Prosperity Card Binder");
+    btn.innerHTML = `<i class="fa-solid fa-book-open" inert></i>`;
     btn.addEventListener("click", (e) => { e.preventDefault(); BinderWindow.open(actor); });
-    el.prepend(btn);
+    rests.appendChild(btn);
   }
   const inv = root?.querySelector(".tab[data-tab='inventory'], section[data-tab='inventory']");
   if (inv && game.settings.get(MOD, "hideCards")) {

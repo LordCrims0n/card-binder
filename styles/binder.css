@@ -24,7 +24,7 @@
 .cb-pocket-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px; }
 .cb-hint { font-size: 0.75rem; opacity: 0.75; }
 .cb-loose { margin-right: 0.4rem; text-decoration: underline; cursor: pointer; }
-.cb-open { width: auto; margin: 0 0 0.4rem; }
+
 .cb-hidden { display: none !important; }
 .cb-chat .cb-voucher { font-size: 1.05em; }
 .cb-slot.cb-locked { opacity: 0.45; border-style: solid; border-color: #4a3d2a; background: repeating-linear-gradient(45deg, rgba(0,0,0,0.35), rgba(0,0,0,0.35) 6px, rgba(0,0,0,0.2) 6px, rgba(0,0,0,0.2) 12px); }
