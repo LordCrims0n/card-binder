@@ -2,6 +2,7 @@ import { overLimit, LIMITED_TIERS } from "./rules.js";
 import { MOD, isCard, cardData } from "./data.js";
 import { esc, chat } from "./actions.js";
 import { grantVouchers, tierLabel } from "./vouchers.js";
+import { isThreatPool, ThreatHand, THREAT_POOL } from "./threat.js";
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const limitCap = () => Number(game.settings.get(MOD, "limitCap")) || 1;
@@ -36,17 +37,31 @@ export function patchGacha() {
   const multi = actions["pull-multi"];
   const guardedSingle = function (...args) {
     const pool = poolOf(this);
+    if (isThreatPool(pool) && !game.user.isGM) { ui.notifications.warn("That gacha is for the GM only."); return; }
     const tier = voucherTierOf(pool);
     const actor = pullingActor();
     if (tier && actor && LIMITED_TIERS.includes(tier) && overLimit(heldTiers(actor), tier, limitCap())) {
       ui.notifications.warn(`${actor.name} already holds a ${cap(tier)} card. Use it first, then pull again.`);
       return;
     }
-    return single.apply(this, args);
+    const result = single.apply(this, args);
+    if (isThreatPool(pool)) Promise.resolve(result).then(() => ThreatHand.rerender());
+    return result;
   };
   const guardedMulti = function (...args) {
-    if (voucherTierOf(poolOf(this))) { ui.notifications.warn("Vouchers pull one card at a time."); return; }
+    if (voucherTierOf(poolOf(this)) || isThreatPool(poolOf(this))) { ui.notifications.warn("Vouchers pull one card at a time."); return; }
     return multi.apply(this, args);
+  };
+  // Players never see the GM's Threat pool. (Unboxing refuses pulls from pools hidden from its list, so the pool stays listed and is filtered here.)
+  const prepare = GachaApp.prototype._prepareContext;
+  GachaApp.prototype._prepareContext = async function (...args) {
+    if (!game.user.isGM && this._selectedPoolId === THREAT_POOL) { this._selectedPoolId = null; this._view = "poolList"; }
+    const ctx = await prepare.apply(this, args);
+    if (!game.user.isGM && Array.isArray(ctx?.pools)) {
+      ctx.pools = ctx.pools.filter((p) => p.id !== THREAT_POOL);
+      ctx.hasPools = ctx.pools.length > 0;
+    }
+    return ctx;
   };
   guardedSingle.cbPatched = true;
   actions["pull-1"] = guardedSingle;
@@ -55,7 +70,8 @@ export function patchGacha() {
 
 /** Hide the multi-pull button on voucher pools. */
 export function decorateGacha(app, element) {
-  if (app?.constructor?.name !== "GachaApp" || !voucherTierOf(poolOf(app))) return;
+  const pool = poolOf(app);
+  if (app?.constructor?.name !== "GachaApp" || !(voucherTierOf(pool) || isThreatPool(pool))) return;
   const root = element instanceof HTMLElement ? element : element?.[0];
   root?.querySelectorAll("[data-action='pull-multi']").forEach((b) => b.remove());
 }

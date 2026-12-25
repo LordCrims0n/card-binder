@@ -98,3 +98,14 @@ export function overLimit(heldTiers, tier, cap = 1) {
   if (!LIMITED_TIERS.includes(tier)) return false;
   return heldTiers.filter((t) => t === tier).length >= cap;
 }
+
+/** Rolls with a kept d20 showing `face` (one per roll). */
+export function naturalFaces(rolls, face) {
+  if (!Array.isArray(rolls)) return 0;
+  return rolls.filter((roll) => (roll?.dice ?? []).some((d) => Number(d?.faces) === 20 && (d.results ?? []).some((r) => kept(r) && Number(r.result) === face))).length;
+}
+
+/** Threat Vouchers a chat message pays the GM: a GM's natural 20s, or a player's natural 1s. */
+export function threatVouchersFor({ isGM, rolls }) {
+  return naturalFaces(rolls, isGM ? 20 : 1);
+}
