@@ -146,7 +146,7 @@ test("Steady Breath ends one chosen condition on the user only", async () => {
 test("vouchers trade up one tier at a rising price, stopping at Heroic", async () => {
   const { exchangeVouchers, promptExchange } = await import("../scripts/upgrades.js");
   const a = makeActor();
-  for (const [from, to, cost] of [["common", "uncommon", 2], ["uncommon", "rare", 3], ["rare", "epic", 4], ["epic", "heroic", 5]]) {
+  for (const [from, to, cost] of [["common", "uncommon", 2], ["uncommon", "rare", 4], ["rare", "epic", 6], ["epic", "heroic", 8]]) {
     funds = { [`voucher-${from}`]: cost * 2 - 1 };
     assert.equal(await exchangeVouchers(a, from, 2), false); // one short: nothing changes
     assert.deepEqual(funds, { [`voucher-${from}`]: cost * 2 - 1 });
@@ -163,6 +163,6 @@ test("vouchers trade up one tier at a rising price, stopping at Heroic", async (
   foundry.applications.api.DialogV2 = { prompt: async (o) => { html = o.content; return { trade: "shard", n: 1 }; } };
   await promptExchange(a);
   assert.match(html, /value="common">2 Common Vouchers → 1 Uncommon Voucher \(you have 3\)/);
-  assert.match(html, /value="epic" disabled>5 Epic Vouchers → 1 Heroic Voucher/);
+  assert.match(html, /value="epic" disabled>8 Epic Vouchers → 1 Heroic Voucher/);
   assert.deepEqual(funds, { "voucher-common": 0, "binder-shard": 1 }); // Shards still work
 });
