@@ -1,0 +1,144 @@
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+
+/* A tiny stand-in for Foundry, just enough to run the real hooks. */
+const hooks = {};
+const call = (h, ...a) => (hooks[h] ?? []).forEach((f) => f(...a));
+const get = (o, p) => p.split(".").reduce((x, k) => x?.[k], o);
+const put = (o, p, v) => { const ks = p.split("."); const l = ks.pop(); ks.reduce((x, k) => (x[k] ??= {}), o)[l] = v; };
+let nextId = 1, granted, warnings, pulls;
+const wait = () => new Promise((r) => setTimeout(r, 20));
+
+class Items extends Map {
+  filter(f) { return [...this.values()].filter(f); }
+  find(f) { return [...this.values()].find(f); }
+}
+class FakeItem {
+  constructor(parent, d) { Object.assign(this, structuredClone(d), { parent, id: `i${nextId++}`, effects: [] }); this.system ??= {}; this.system.quantity ??= 1; }
+  getFlag(m, k) { return this.flags?.[m]?.[k]; }
+  setFlag(m, k, v) { return this.update({ [`flags.${m}.${k}`]: v }); }
+  toObject() { return structuredClone({ _id: this.id, name: this.name, system: this.system, flags: this.flags }); }
+  async update(c) {
+    const changes = {}; for (const [k, v] of Object.entries(c)) put(changes, k, v);
+    const options = {};
+    call("preUpdateItem", this, changes, options);
+    for (const [k, v] of Object.entries(c)) put(this, k, v);
+    call("updateItem", this, changes, options, "gm");
+  }
+  async delete() { this.parent.items.delete(this.id); call("deleteItem", this); }
+}
+const makeActor = (unlocked = []) => ({
+  id: "a", name: "Babs", documentName: "Actor", type: "character", hasPlayerOwner: true, items: new Items(), unlocked,
+  getFlag(_m, k) { return k === "unlocked" ? this.unlocked : undefined; },
+  async setFlag(_m, k, v) { this[k] = v; },
+  async createEmbeddedDocuments(_t, list) {
+    const made = list.map((d) => { const i = new FakeItem(this, d); this.items.set(i.id, i); return i; });
+    for (const i of made) call("createItem", i, {}, "gm");
+    return made;
+  },
+});
+const card = (name, tier = "common", extra = {}) => ({ name, system: { quantity: 1 }, flags: { "card-binder": { card: { tier, kind: "oneshot" }, ...extra } } });
+const pools = { p: { cost: { currencyId: "voucher-common" } } };
+class GachaApp { static DEFAULT_OPTIONS = { actions: { "pull-1": () => { pulls++; }, "pull-multi": () => {} } }; async _prepareContext() { return {}; } }
+
+const settings = {};
+globalThis.Hooks = { on: (h, f) => (hooks[h] ??= []).push(f), once: (h, f) => (hooks[h] ??= []).push(f) };
+globalThis.ui = { notifications: { warn: (m) => warnings.push(m), info() {}, error() {} } };
+globalThis.ChatMessage = { create: async () => {}, getSpeaker: () => ({}) };
+globalThis.foundry = { utils: { getProperty: get }, applications: { api: { ApplicationV2: class {} }, instances: new Map() } };
+globalThis.canvas = {};
+const currency = { getCurrency: () => ({}), getBalance: () => 0, modifyBalance: async (_a, id, n) => { granted[id] = (granted[id] ?? 0) + n; } };
+globalThis.game = {
+  user: { id: "gm", isGM: true, character: null }, users: { activeGM: null }, actors: Object.assign([], { getName: () => null }), combat: null,
+  settings: { register: (_m, k, c) => { settings[k] = c.default; }, get: (m, k) => (k === "gacha-pools" ? pools : settings[k]) },
+  modules: new Map([["glitchsmith-lib", { api: { currency } }], ["unboxing-mystery", { api: { GachaApp } }]]),
+  socket: { on() {} },
+};
+await import("../scripts/main.js");
+call("init"); call("ready"); await wait();
+const { deckCount, deckCap } = await import("../scripts/data.js");
+const { slotCard } = await import("../scripts/actions.js");
+beforeEach(() => { granted = {}; warnings = []; pulls = 0; });
+const fill = async (a, n) => { await a.createEmbeddedDocuments("Item", Array.from({ length: n }, (_, i) => card(`C${i}`))); await wait(); };
+
+test("the 11th card turns back into its voucher; an upgrade makes room", async () => {
+  const a = makeActor(); await fill(a, 10);
+  assert.equal(deckCount(a), 10);
+  await a.createEmbeddedDocuments("Item", [card("Extra", "rare")]); await wait();
+  assert.equal(deckCount(a), 10);
+  assert.deepEqual(granted, { "voucher-rare": 1 });
+  await a.createEmbeddedDocuments("Item", [{ name: "Arcana Page", flags: { "card-binder": { page: 5 } } }]); await wait();
+  assert.equal(deckCap(a), 11);
+  await a.createEmbeddedDocuments("Item", [card("Extra", "rare")]); await wait();
+  assert.equal(deckCount(a), 11);
+});
+
+test("several cards at once: only the extras are refunded", async () => {
+  const a = makeActor(); await fill(a, 12);
+  assert.equal(deckCount(a), 10);
+  assert.deepEqual(granted, { "voucher-common": 2 });
+});
+
+test("slotted cards don't count", async () => {
+  const a = makeActor(); await fill(a, 10);
+  await slotCard(a, a.items.find((i) => i.name === "C0"), 0); await wait();
+  assert.equal(deckCount(a), 9);
+  await a.createEmbeddedDocuments("Item", [card("New")]); await wait();
+  assert.equal(deckCount(a), 10);
+  assert.deepEqual(granted, {});
+});
+
+test("stacked duplicates count, and never pile up in a slot", async () => {
+  const a = makeActor(); await fill(a, 9);
+  const c = a.items.find((i) => i.name === "C0");
+  await c.update({ "system.quantity": 2 }); await wait();
+  assert.equal(deckCount(a), 10);
+  await c.update({ "system.quantity": 3 }); await wait();
+  assert.equal(c.system.quantity, 2);
+  assert.deepEqual(granted, { "voucher-common": 1 });
+  await slotCard(a, c, 0); await wait();
+  assert.equal(c.system.quantity, 1);
+  assert.equal(deckCount(a), 9);
+  await c.update({ "system.quantity": 2 }); await wait(); // a duplicate stacked onto the slotted card
+  assert.equal(c.system.quantity, 1);
+  assert.equal(deckCount(a), 10);
+});
+
+test("voucher cards take no Deck space", async () => {
+  const a = makeActor(); await fill(a, 10);
+  const v = card("Common Voucher"); v.flags["card-binder"].card.kind = "voucher";
+  await a.createEmbeddedDocuments("Item", [v]); await wait();
+  assert.equal(a.items.size, 11);
+});
+
+test("the gacha doesn't charge for a pull while the Deck is full", async () => {
+  const a = makeActor(); await fill(a, 10);
+  game.user.character = a;
+  const pull = GachaApp.DEFAULT_OPTIONS.actions["pull-1"];
+  pull.call({ _selectedPoolId: "p" });
+  assert.equal(pulls, 0); assert.match(warnings[0], /Deck is full/);
+  await a.items.find((i) => i.name === "C0").delete();
+  pull.call({ _selectedPoolId: "p" });
+  assert.equal(pulls, 1);
+});
+
+test("Steady Breath ends one chosen condition on the user only", async () => {
+  const { automate } = await import("../scripts/automation/engine.js");
+  globalThis.CONFIG = { DND5E: { conditionTypes: { poisoned: { name: "Poisoned" }, prone: { name: "Prone" }, exhaustion: { name: "Exhaustion" } } } };
+  const who = (name, list) => ({ name, uuid: name, isOwner: true, statuses: new Set(list), system: { attributes: { exhaustion: list.includes("exhaustion") ? 2 : 0 } },
+    async toggleStatusEffect(id) { this.statuses.delete(id); }, async update(d) { this.updated = d; } });
+  const me = who("Babs", ["poisoned", "prone"]), foe = who("Goblin", ["poisoned"]);
+  globalThis.fromUuid = async (u) => ({ Babs: me, Goblin: foe })[u];
+  globalThis.fromUuidSync = (u) => ({ Babs: me, Goblin: foe })[u];
+  let offered;
+  foundry.applications.api.DialogV2 = { prompt: async (o) => { offered = o.content; return "prone"; } };
+  const run = (actor) => automate({ deck: "prosperity", source: { name: "Steady Breath" }, actor, targets: [{ actor: foe }] });
+  assert.equal((await run(me)).ok, true);
+  assert.match(offered, /Poisoned/);
+  assert.deepEqual([...me.statuses], ["poisoned"]);
+  assert.deepEqual([...foe.statuses], ["poisoned"]);
+  const tired = who("Babs", ["exhaustion"]); globalThis.fromUuid = async () => tired;
+  assert.equal((await run(tired)).ok, true);
+  assert.deepEqual(tired.updated, { "system.attributes.exhaustion": 0 });
+  assert.equal((await run(who("Babs", []))).ok, false); // nothing to end: the card isn't spent
+});

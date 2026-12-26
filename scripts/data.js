@@ -1,4 +1,4 @@
-import { sizeOf, slotUsage, BASE_SLOTS, SLOT_SIZES, WHEEL } from "./rules.js";
+import { sizeOf, slotUsage, BASE_SLOTS, SLOT_SIZES, WHEEL, DECK_BASE, deckLimit } from "./rules.js";
 
 export const MOD = "card-binder";
 export const BINDER_NAME = "Prosperity Card Binder";
@@ -48,6 +48,31 @@ export function actorUsage(actor) {
 export function unlockedSlots(actor) {
   const extra = (actor?.getFlag?.(MOD, "unlocked") ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < SLOT_SIZES.length);
   return [...new Set([...BASE_SLOTS, ...extra])].sort((a, b) => a - b);
+}
+
+export const qtyOf = (item) => Number(item?.system?.quantity) || 1;
+
+/** Cards in the Deck, counting copies in a stack. Slotted cards and voucher cards don't take up Deck space. */
+export function deckCount(actor, excludeId = null) {
+  return pocketCards(actor).filter((i) => i.id !== excludeId && cardData(i).kind !== "voucher").reduce((n, i) => n + qtyOf(i), 0);
+}
+
+export function deckCap(actor) {
+  return deckLimit(unlockedSlots(actor), Number(game.settings.get(MOD, "deckCap")) || DECK_BASE);
+}
+
+export const deckFull = (actor) => deckCount(actor) >= deckCap(actor);
+
+/** A slot holds one copy: the rest of a stack goes to the Deck as its own card. */
+export async function splitSlotted(item) {
+  const extra = qtyOf(item) - 1;
+  if (!isSlotted(item) || extra < 1) return;
+  const data = item.toObject();
+  delete data._id;
+  data.system.quantity = extra;
+  data.flags[MOD].loc = { where: "pocket" };
+  await item.update({ "system.quantity": 1 });
+  await item.parent.createEmbeddedDocuments("Item", [data]);
 }
 
 /** Give the actor a Card Binder if it has none. */

@@ -109,3 +109,16 @@ test("limited tiers: one card each of Special and Mythic–Celestial", () => {
   assert.equal(overLimit(["special"], "special"), true);
   assert.equal(overLimit(["celestial"], "celestial", 2), false);         // cap is a setting
 });
+
+import { deckLimit, deckOverflow } from "../scripts/rules.js";
+
+test("Deck holds 10 cards, plus 1 per unlocked page", () => {
+  assert.equal(deckLimit(), 10);
+  assert.equal(deckLimit([0, 1, 2, 3, 4, 5]), 11);
+  assert.equal(deckLimit([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 15);
+  assert.equal(deckLimit([0, 1, 2, 3, 4, 7], 12), 13);
+  assert.equal(deckOverflow(9, 1, 10), 0);
+  assert.equal(deckOverflow(10, 1, 10), 1);
+  assert.equal(deckOverflow(9, 3, 10), 2);
+  assert.equal(deckOverflow(12, 1, 10), 1); // already over: only the new card is turned away
+});

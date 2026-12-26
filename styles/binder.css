@@ -50,3 +50,6 @@
 .cb-threat-play img { border: none; }
 .cb-auto { margin: 4px 0 0; font-size: 0.95em; }
 .cb-auto i { color: #d4af37; }
+
+.cb-deck-count { margin-left: 0.3rem; padding: 0 7px; border: 1px solid #8a7350; border-radius: 9px; font-size: 0.8rem; }
+.cb-deck-count.cb-deck-full { border-color: #e0604c; color: #ff8d7a; }

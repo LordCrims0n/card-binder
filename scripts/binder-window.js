@@ -1,5 +1,5 @@
 import { SLOT_SIZES, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL, fittingSlots } from "./rules.js";
-import { MOD, cardData, locationOf, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots, wheelCard } from "./data.js";
+import { MOD, cardData, locationOf, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots, wheelCard, deckCount, deckCap, deckFull, qtyOf } from "./data.js";
 import { esc, slotCard, removeCard, useCard, toPocket, cashIn } from "./actions.js";
 
 export const TIER_COLORS = {
@@ -17,6 +17,7 @@ async function droppedItem(event) {
 /** A card dropped from elsewhere (sidebar, another sheet) is copied onto this actor first. */
 async function owned(actor, item) {
   if (item.parent === actor) return item;
+  if (cardData(item)?.kind !== "voucher" && deckFull(actor)) { ui.notifications.warn(`${actor.name}'s Deck is full (${deckCap(actor)} cards).`); return null; }
   const data = item.toObject();
   delete data._id;
   foundry.utils.setProperty(data, `flags.${MOD}.loc`, { where: "pocket" });
@@ -75,7 +76,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
         : `<select disabled data-tooltip="${why}"><option>${label}</option></select>`;
     }
     return `<div class="cb-card" draggable="${!slotted}" data-item-id="${item.id}" style="--cb-color:${color}" data-tooltip="${tip}">
-      <img src="${esc(item.img)}" alt=""><span class="cb-name">${esc(item.name)}</span><span class="cb-size">${cd.kind === "voucher" ? `<i class="fa-solid fa-ticket"></i>` : cd.size}</span>
+      <img src="${esc(item.img)}" alt=""><span class="cb-name">${esc(item.name)}${qtyOf(item) > 1 ? ` ×${qtyOf(item)}` : ""}</span><span class="cb-size">${cd.kind === "voucher" ? `<i class="fa-solid fa-ticket"></i>` : cd.size}</span>
       <span class="cb-controls"><a data-cb-action="show" data-tooltip="Show"><i class="fa-solid fa-eye"></i></a>${controls}</span>
     </div>`;
   }
@@ -117,7 +118,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
       </header>
       <div class="cb-page">${slots}</div>
       <div class="cb-pocket" data-pocket>
-        <h3><i class="fa-solid fa-layer-group"></i> Deck <small>Unslotted cards. Drag one onto a slot, or pick a slot from its menu. Slotting is permanent until it's used.</small></h3>
+        <h3><i class="fa-solid fa-layer-group"></i> Deck <span class="cb-deck-count${deckFull(actor) ? " cb-deck-full" : ""}" data-tooltip="Slotted cards don't count. Each Arcana Page adds 1.">${deckCount(actor)} / ${deckCap(actor)}</span> <small>Unslotted cards. Drag one onto a slot, or pick a slot from its menu. Slotting is permanent until it's used.</small></h3>
         <div class="cb-pocket-body">${pocket || "<em>Empty. New cards land in your Deck.</em>"}</div>
         ${loose ? `<p class="cb-hint">In your inventory, not the binder: ${loose}</p>` : ""}
       </div>
@@ -159,7 +160,8 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
         e.preventDefault(); e.stopPropagation(); el.classList.remove("cb-over");
         const it = await droppedItem(e);
         if (!it || !isCard(it)) return ui.notifications.warn("Only Prosperity Cards go in the Card Binder.");
-        await fn(await owned(actor, it));
+        const mine = await owned(actor, it);
+        if (mine) await fn(mine);
       });
     };
     root.querySelectorAll(".cb-slot:not(.cb-locked)").forEach((el) => dropOn(el, (it) => slotCard(actor, it, Number(el.dataset.slot))));

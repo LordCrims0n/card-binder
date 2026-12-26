@@ -20,6 +20,6 @@ A Card Binder for Prosperity Cards: one page of 10 fixed-size slots (26 space), 
 ## Rules
 
 - **Prosperity Card Binder:** every player character gets one. One page of 10 slots (26 space): The Spark, The Coin, The Key, The Thread, The Ember (size 1), The Lantern, The Mask (size 2), The Crown (size 3), The Tower (size 4), The Grand Arcanum (size 10). Smaller cards share a bigger slot.
-- **Deck:** new cards land here. Slot them from the Deck; a slotted card that's removed or moved is destroyed.
+- **Deck:** new cards land here. It holds 10 cards (setting), plus 1 for every Arcana Page unlocked, up to 15. Slotted cards and voucher cards don't count. The gacha won't pull while it's full, and a card that arrives anyway turns back into its voucher. Slot them from the Deck; a slotted card that's removed or moved is destroyed.
 - **Using cards:** free, up to 3 per combat round (setting). One-shots burn off; Persistent cards buff while slotted. Cards can't be used from the normal 5e sheet.
 - **Vouchers:** every natural 20 a player character rolls (kept die only) pays 1; the GM can give more from the binder window or the character sheet header.

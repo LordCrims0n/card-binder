@@ -15,7 +15,7 @@
  *  stabilize  — target at 0 HP → 1 HP
  *  revive     — target that died → 1 HP
  *  ward0      — drop to 1 instead of 0, once
- *  cleanse    — { which:"choose"|"all", list, heal }
+ *  cleanse    — { which:"choose"|"all", list:[conditions]|"any", who:"self" (else the target), heal }
  *  move       — { feet | "speed" } to a clicked spot, no opportunity attacks
  *  light      — { bright, dim, seconds }
  *  timed      — { seconds, who:"self"|"selfTarget"|"party", label }
@@ -54,7 +54,7 @@ export const PROSPERITY = {
   "Helping Hand": { do: "help" },
   "Second Look": manual,
   "Pocket Light": { do: "light", bright: 20, dim: 40, seconds: 3600 },
-  "Steady Breath": { do: "rider", on: ["concentration"], adv: true, uses: 1 },
+  "Steady Breath": { do: "cleanse", which: "choose", list: "any", who: "self" },
   "Smelling Salts": { do: "stabilize" },
   "Polyglot's Whisper": { do: "timed", seconds: 60, who: "self", label: "Understands every spoken language (can't speak them)" },
   "Second Wind": { do: "hitDice", n: 2 },

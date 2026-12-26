@@ -99,6 +99,17 @@ export function overLimit(heldTiers, tier, cap = 1) {
   return heldTiers.filter((t) => t === tier).length >= cap;
 }
 
+/** Cards the Deck holds: `base`, plus 1 for every slot unlocked beyond the starting ones. Slotted cards don't count. */
+export const DECK_BASE = 10;
+export function deckLimit(unlocked = BASE_SLOTS, base = DECK_BASE) {
+  return base + unlocked.filter((i) => !BASE_SLOTS.includes(i)).length;
+}
+
+/** How many of `qty` arriving cards don't fit in a Deck that already holds `held`. */
+export function deckOverflow(held, qty, limit) {
+  return Math.min(qty, Math.max(0, held + qty - limit));
+}
+
 /** Rolls with a kept d20 showing `face` (one per roll). */
 export function naturalFaces(rolls, face) {
   if (!Array.isArray(rolls)) return 0;

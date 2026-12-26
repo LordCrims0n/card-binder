@@ -1,10 +1,10 @@
 import { WHEEL } from "./rules.js";
-import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards } from "./data.js";
+import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards, isSlotted, qtyOf, splitSlotted } from "./data.js";
 import { syncPersistent, useAllowed, slotCard, removeCard, useCard, toPocket, cashIn } from "./actions.js";
 import { BinderWindow, rerenderBinder } from "./binder-window.js";
 import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
 import { exchangeShards, promptExchange, handlePage, pageSlot } from "./upgrades.js";
-import { enforceLimit, patchGacha, decorateGacha } from "./gacha.js";
+import { enforceLimit, enforceDeck, patchGacha, decorateGacha } from "./gacha.js";
 import { registerAutomationHooks, listenSocket } from "./automation/engine.js";
 import { ThreatHand, threatActor, ensureThreatActor, onThreatChat, grantThreat, promptThreat, openThreatGacha, playThreat, addThreatButton } from "./threat.js";
 
@@ -26,6 +26,11 @@ function registerSettings() {
   game.settings.register(MOD, "limitCap", {
     name: "Cards per rare tier", hint: "How many cards each of Special, Mythic, Relic, Legendary and Celestial a character may hold at once (Deck and slots). Extras turn back into their voucher.",
     scope: "world", config: true, type: Number, default: 1,
+  });
+  game.settings.register(MOD, "deckCap", {
+    name: "Deck size", hint: "How many unslotted Prosperity Cards a character can hold before any upgrades. Each unlocked Arcana Page adds 1. Slotted cards and voucher cards don't count. Extras turn back into their voucher.",
+    scope: "world", config: true, type: Number, default: 10,
+    onChange: () => game.actors.forEach(rerenderBinder),
   });
   game.settings.register(MOD, "threatVouchers", {
     name: "Threat Vouchers from natural 1s and 20s", hint: "Every natural 1 a player rolls and every natural 20 a GM rolls (kept die only) gives the GM 1 Threat Voucher for the Threat gacha.",
@@ -80,6 +85,31 @@ function decorateSheet(app, element) {
   }
 }
 
+/** Arriving cards are settled one at a time, so several at once are each checked against the Deck as it then stands. */
+let settling = Promise.resolve();
+function settle(fn) {
+  settling = settling.then(fn).catch((err) => console.error("Card Binder |", err));
+  return settling;
+}
+
+async function settleArrival(actor, item) {
+  if (!actor.items.has(item.id)) return;
+  if (await enforceLimit(actor, item) || await enforceDeck(actor, item)) return;
+  // Every arriving card starts in the Deck, even a copy of a card that was slotted somewhere else.
+  if (locationOf(item)?.where !== "pocket") {
+    await item.setFlag(MOD, "loc", { where: "pocket" });
+    ui.notifications.info(`${item.name} went into ${actor.name}'s Deck.`);
+  }
+  await syncPersistent(item);
+}
+
+/** The gacha stacks a duplicate onto the card already held: keep slots to one copy and the Deck to its limit. */
+async function settleStack(actor, item) {
+  if (!actor.items.has(item.id)) return;
+  if (isSlotted(item)) await splitSlotted(item);
+  else await enforceDeck(actor, item);
+}
+
 function registerHooks() {
   Hooks.on("createActor", (actor) => { if (iAmGM() && isPlayerCharacter(actor)) ensureBinder(actor); });
   Hooks.on("updateActor", (actor, changes) => {
@@ -88,21 +118,24 @@ function registerHooks() {
   });
 
   // New cards on a player character go into the binder's pocket.
-  Hooks.on("createItem", async (item, options, userId) => {
+  Hooks.on("createItem", (item, options, userId) => {
     const actor = item.parent;
     if (actor) rerenderBinder(actor);
     if (userId !== game.user.id || !isPlayerCharacter(actor)) return;
     if (pageSlot(item) != null) return handlePage(item);
     if (!isCard(item)) return;
-    if (await enforceLimit(actor, item)) return;
-    // Every arriving card starts in the Deck, even a copy of a card that was slotted somewhere else.
-    if (locationOf(item)?.where !== "pocket") {
-      await item.setFlag(MOD, "loc", { where: "pocket" });
-      ui.notifications.info(`${item.name} went into ${actor.name}'s Deck.`);
-    }
-    await syncPersistent(item);
+    settle(() => settleArrival(actor, item));
   });
-  Hooks.on("updateItem", (item) => item.parent && rerenderBinder(item.parent));
+  Hooks.on("preUpdateItem", (item, changes, options) => {
+    const qty = foundry.utils.getProperty(changes, "system.quantity");
+    if (isCard(item) && qty > qtyOf(item)) options.cbStacked = true;
+  });
+  Hooks.on("updateItem", (item, changes, options, userId) => {
+    const actor = item.parent;
+    if (!actor) return;
+    rerenderBinder(actor);
+    if (options.cbStacked && userId === game.user.id && isPlayerCharacter(actor)) settle(() => settleStack(actor, item));
+  });
   Hooks.on("deleteItem", (item) => item.parent && rerenderBinder(item.parent));
   for (const h of ["createItem", "updateItem", "deleteItem"]) Hooks.on(h, (item) => { if (item.parent && item.parent === threatActor()) ThreatHand.rerender(); });
   Hooks.on("getSceneControlButtons", addThreatButton);

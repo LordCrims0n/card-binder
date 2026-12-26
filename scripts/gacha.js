@@ -1,5 +1,5 @@
-import { overLimit, LIMITED_TIERS } from "./rules.js";
-import { MOD, isCard, cardData } from "./data.js";
+import { overLimit, deckOverflow, LIMITED_TIERS } from "./rules.js";
+import { MOD, isCard, cardData, qtyOf, deckCount, deckCap, deckFull } from "./data.js";
 import { esc, chat } from "./actions.js";
 import { grantVouchers, tierLabel } from "./vouchers.js";
 import { isThreatPool, ThreatHand, THREAT_POOL } from "./threat.js";
@@ -22,13 +22,28 @@ export async function enforceLimit(actor, item) {
   return true;
 }
 
+/** Copies that don't fit in the Deck turn back into vouchers of their tier. Returns true if the whole card was refunded. */
+export async function enforceDeck(actor, item) {
+  const cd = cardData(item);
+  if (!cd || cd.kind === "voucher") return false;
+  const qty = qtyOf(item);
+  const limit = deckCap(actor);
+  const over = deckOverflow(deckCount(actor, item.id), qty, limit);
+  if (!over) return false;
+  if (!await grantVouchers(actor, over, `returning ${item.name}`, cd.tier)) return false; // no voucher to give back: keep the card
+  if (over < qty) await item.update({ "system.quantity": qty - over });
+  else await item.delete();
+  await chat(actor, `<p><i class="fa-solid fa-layer-group"></i> <strong>${esc(actor.name)}</strong>'s Deck is full (${limit} cards). <strong>${esc(item.name)}</strong>${over > 1 ? ` ×${over}` : ""} fades back into ${over} ${esc(tierLabel(cd.tier))}${over === 1 ? "" : "s"}.</p>`);
+  return over === qty;
+}
+
 /* ---------- Unboxing the Mystery's Gacha window ---------- */
 
 const poolOf = (app) => game.settings.get("unboxing-mystery", "gacha-pools")?.[app?._selectedPoolId] ?? null;
 const voucherTierOf = (pool) => /^voucher-(.+)$/.exec(pool?.cost?.currencyId ?? "")?.[1] ?? null;
 const pullingActor = () => canvas?.tokens?.controlled?.[0]?.actor ?? game.user.character ?? null;
 
-/** Voucher pools pull one at a time, and a limited tier can't be pulled while the player already holds one. */
+/** Voucher pools pull one at a time, and neither a full Deck nor a held card of a limited tier lets another in. */
 export function patchGacha() {
   const GachaApp = game.modules.get("unboxing-mystery")?.api?.GachaApp;
   const actions = GachaApp?.DEFAULT_OPTIONS?.actions;
@@ -42,6 +57,10 @@ export function patchGacha() {
     const actor = pullingActor();
     if (tier && actor && LIMITED_TIERS.includes(tier) && overLimit(heldTiers(actor), tier, limitCap())) {
       ui.notifications.warn(`${actor.name} already holds a ${cap(tier)} card. Use it first, then pull again.`);
+      return;
+    }
+    if (tier && actor && deckFull(actor)) {
+      ui.notifications.warn(`${actor.name}'s Deck is full (${deckCap(actor)} cards). Slot or use a card first, then pull again.`);
       return;
     }
     const result = single.apply(this, args);

@@ -306,8 +306,8 @@ export async function automate(ctx) {
     }
 
     case "cleanse": {
-      const who = spec.which === "all" ? actor : (target?.actor ?? actor);
-      const conditions = spec.which === "all" ? Object.keys(CONFIG.DND5E.conditionTypes) : spec.list;
+      const who = spec.which === "all" || spec.who === "self" ? actor : (target?.actor ?? actor);
+      const conditions = spec.which === "all" || spec.list === "any" ? Object.keys(CONFIG.DND5E.conditionTypes) : spec.list;
       const active = conditions.filter((s) => who.statuses.has(s));
       let removed = [];
       if (spec.which === "all") removed = active;
@@ -316,10 +316,15 @@ export async function automate(ctx) {
         if (!pick) return { ok: false };
         removed = [pick];
       }
-      for (const s of removed) await write({ op: "status", uuid: who.uuid, id: s, active: false });
+      for (const s of removed) {
+        // Exhaustion is a level on the actor, not a plain status.
+        if (s === "exhaustion") await write({ op: "update", uuid: who.uuid, data: { "system.attributes.exhaustion": 0 } });
+        else await write({ op: "status", uuid: who.uuid, id: s, active: false });
+      }
       if (spec.which === "all" && Number(who.system.attributes.exhaustion) > 0) { await write({ op: "update", uuid: who.uuid, data: { "system.attributes.exhaustion": 0 } }); removed.push("exhaustion"); }
-      let note = removed.length ? `${who.name}: ${removed.map((s) => CONFIG.DND5E.conditionTypes[s]?.name ?? s).join(", ")} ended.` : `${who.name} has none of those conditions.`;
+      let note = removed.length ? `${who.name}: ${removed.map((s) => CONFIG.DND5E.conditionTypes[s]?.name ?? s).join(", ")} ended.` : `${who.name} has no condition this card can end.`;
       if (spec.heal) { const { total } = await rollAmount(spec.heal, actor); await heal(who, total); note += ` Regains <strong>${total}</strong> HP.`; }
+      if (spec.which !== "all" && !active.length) ui.notifications.warn(note);
       if (spec.which !== "all" && !active.length) return { ok: false, note };
       return { ok: true, note };
     }

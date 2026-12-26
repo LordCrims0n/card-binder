@@ -1,6 +1,6 @@
 import { fitsSlot, roundCheck, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL } from "./rules.js";
 import { automate, contextFor, hasAutomation } from "./automation/engine.js";
-import { MOD, cardData, locationOf, isCard, actorUsage, unlockedSlots, wheelCard } from "./data.js";
+import { MOD, cardData, locationOf, isCard, actorUsage, unlockedSlots, wheelCard, qtyOf, deckCount, deckCap, splitSlotted } from "./data.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -21,6 +21,8 @@ export async function syncPersistent(item) {
 export async function toPocket(actor, item) {
   if (!isCard(item)) return ui.notifications.warn(`${item.name} isn't a Prosperity Card.`);
   if (locationOf(item)?.where === "slot") return ui.notifications.warn("Removing a slotted card destroys it. Use Remove instead.");
+  const inDeck = locationOf(item)?.where === "pocket";
+  if (!inDeck && cardData(item).kind !== "voucher" && deckCount(actor) + qtyOf(item) > deckCap(actor)) return ui.notifications.warn(`${actor.name}'s Deck is full (${deckCap(actor)} cards).`);
   await item.setFlag(MOD, "loc", { where: "pocket" });
   await syncPersistent(item);
 }
@@ -39,6 +41,7 @@ export async function slotCard(actor, item, slotIndex) {
     return false;
   }
   await item.setFlag(MOD, "loc", { where: "slot", slot: slotIndex });
+  await splitSlotted(item);
   await syncPersistent(item);
   await chat(actor, `<p><i class="fa-solid fa-layer-group"></i> <strong>${esc(actor.name)}</strong> slots <strong>${esc(item.name)}</strong> into their Prosperity Card Binder.</p>${
     cd.kind === "persistent" ? `<p class="cb-hint">Persistent: its buff is active while it stays slotted.</p>` : ""}${

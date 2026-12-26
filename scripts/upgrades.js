@@ -1,5 +1,5 @@
 import { SLOT_NAMES } from "./rules.js";
-import { MOD, unlockedSlots } from "./data.js";
+import { MOD, unlockedSlots, deckCap } from "./data.js";
 import { esc, chat } from "./actions.js";
 import { voucherId, voucherBalance } from "./vouchers.js";
 
@@ -36,7 +36,7 @@ export async function promptExchange(actor) {
   const rate = Number(game.settings.get(MOD, "shardRate")) || 3;
   const n = await foundry.applications.api.DialogV2.prompt({
     window: { title: `Exchange for Binder Shards: ${actor.name}`, icon: "fa-solid fa-gem" },
-    content: `<p>${rate} Common Vouchers = 1 Binder Shard. You have <strong>${voucherBalance(actor, "common")}</strong> Common Vouchers and <strong>${balance(actor, SHARD)}</strong> Shards. Shards buy pulls from the <strong>Arcana Pages</strong> gacha, which unlock binder slots.</p>
+    content: `<p>${rate} Common Vouchers = 1 Binder Shard. You have <strong>${voucherBalance(actor, "common")}</strong> Common Vouchers and <strong>${balance(actor, SHARD)}</strong> Shards. Shards buy pulls from the <strong>Arcana Pages</strong> gacha, which unlock binder slots and add 1 card of Deck space each.</p>
       <div class="form-group"><label>Shards to buy</label><input type="number" name="n" value="1" min="1" step="1" autofocus></div>`,
     ok: { label: "Exchange", callback: (_e, button) => Number(button.form.elements.n.value) },
     rejectClose: false,
@@ -56,7 +56,7 @@ export async function handlePage(item) {
   } else {
     const extra = [...new Set([...(actor.getFlag(MOD, "unlocked") ?? []), slot])];
     await actor.setFlag(MOD, "unlocked", extra);
-    await chat(actor, `<p><i class="fa-solid fa-unlock"></i> <strong>${esc(actor.name)}</strong> binds a new page into their Prosperity Card Binder: <strong>${esc(SLOT_NAMES[slot])}</strong> is unlocked!</p>`);
+    await chat(actor, `<p><i class="fa-solid fa-unlock"></i> <strong>${esc(actor.name)}</strong> binds a new page into their Prosperity Card Binder: <strong>${esc(SLOT_NAMES[slot])}</strong> is unlocked! Their Deck now holds <strong>${deckCap(actor)}</strong> cards.</p>`);
   }
   await item.delete();
 }
