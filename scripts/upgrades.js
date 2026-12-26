@@ -1,7 +1,7 @@
-import { SLOT_NAMES } from "./rules.js";
+import { SLOT_NAMES, EXCHANGE_COST, canExchange, nextTier } from "./rules.js";
 import { MOD, unlockedSlots, deckCap } from "./data.js";
 import { esc, chat } from "./actions.js";
-import { voucherId, voucherBalance } from "./vouchers.js";
+import { voucherId, voucherBalance, tierLabel } from "./vouchers.js";
 
 export const SHARD = "binder-shard";
 const lib = () => game.modules.get("glitchsmith-lib")?.api?.currency ?? null;
@@ -32,16 +32,44 @@ export async function exchangeShards(actor, n) {
   return true;
 }
 
+/** What 1 voucher of the next tier up costs in vouchers of `tier` (world setting). */
+export const exchangeCost = (tier) => Math.max(1, Math.floor(Number(game.settings.get(MOD, `exchange-${tier}`))) || EXCHANGE_COST[tier]);
+
+/** Trade vouchers for `n` of the next tier up, as far as Heroic. Nothing changes if the vouchers don't cover it. */
+export async function exchangeVouchers(actor, tier, n) {
+  const api = lib();
+  n = Math.floor(Number(n));
+  if (!canExchange(tier) || !(n > 0)) return false;
+  const to = nextTier(tier);
+  if (!api?.getCurrency?.(voucherId(tier)) || !api.getCurrency(voucherId(to))) { ui.notifications.warn("Those vouchers aren't set up yet. Ask the GM."); return false; }
+  const cost = n * exchangeCost(tier);
+  const have = voucherBalance(actor, tier);
+  const many = (count, t) => `${count} ${tierLabel(t)}${count === 1 ? "" : "s"}`;
+  if (have < cost) { ui.notifications.warn(`${many(n, to)} cost${n === 1 ? "s" : ""} ${many(cost, tier)}; ${actor.name} has ${have}.`); return false; }
+  await api.modifyBalance(actor.id, voucherId(tier), -cost, { source: MOD, reason: `Exchange for ${tierLabel(to)}` });
+  await api.modifyBalance(actor.id, voucherId(to), n, { source: MOD, reason: `Exchanged from ${tierLabel(tier)}` });
+  await chat(actor, `<p><i class="fa-solid fa-right-left"></i> <strong>${esc(actor.name)}</strong> trades ${many(cost, tier)} for <strong>${many(n, to)}</strong>.</p>`);
+  return true;
+}
+
 export async function promptExchange(actor) {
   const rate = Number(game.settings.get(MOD, "shardRate")) || 3;
-  const n = await foundry.applications.api.DialogV2.prompt({
-    window: { title: `Exchange for Binder Shards: ${actor.name}`, icon: "fa-solid fa-gem" },
-    content: `<p>${rate} Common Vouchers = 1 Binder Shard. You have <strong>${voucherBalance(actor, "common")}</strong> Common Vouchers and <strong>${balance(actor, SHARD)}</strong> Shards. Shards buy pulls from the <strong>Arcana Pages</strong> gacha, which unlock binder slots and add 1 card of Deck space each.</p>
-      <div class="form-group"><label>Shards to buy</label><input type="number" name="n" value="1" min="1" step="1" autofocus></div>`,
-    ok: { label: "Exchange", callback: (_e, button) => Number(button.form.elements.n.value) },
+  const row = (value, cost, from, to) => {
+    const have = voucherBalance(actor, from);
+    return `<option value="${value}"${have < cost ? " disabled" : ""}>${cost} ${tierLabel(from)}${cost === 1 ? "" : "s"} → 1 ${to} (you have ${have})</option>`;
+  };
+  const options = Object.keys(EXCHANGE_COST).map((t) => row(t, exchangeCost(t), t, tierLabel(nextTier(t)))).join("") + row("shard", rate, "common", "Binder Shard");
+  const res = await foundry.applications.api.DialogV2.prompt({
+    window: { title: `Exchange vouchers: ${actor.name}`, icon: "fa-solid fa-right-left" },
+    content: `<p>Trade vouchers up a tier, as far as Heroic, or for Binder Shards. Shards buy pulls from the <strong>Arcana Pages</strong> gacha, which unlock binder slots and add 1 card of Deck space each. You have <strong>${balance(actor, SHARD)}</strong> Shards.</p>
+      <div class="form-group"><label>Trade</label><select name="trade">${options}</select></div>
+      <div class="form-group"><label>How many to buy</label><input type="number" name="n" value="1" min="1" step="1" autofocus></div>`,
+    ok: { label: "Exchange", callback: (_e, button) => ({ trade: button.form.elements.trade.value, n: Number(button.form.elements.n.value) }) },
     rejectClose: false,
   });
-  if (n > 0) await exchangeShards(actor, n);
+  if (!(res?.n > 0) || !res.trade) return;
+  if (res.trade === "shard") await exchangeShards(actor, res.n);
+  else await exchangeVouchers(actor, res.trade, res.n);
 }
 
 /** An Arcana Page on a character unlocks its slot (or refunds a Shard if already open), then it's used up. */

@@ -6,7 +6,7 @@ const hooks = {};
 const call = (h, ...a) => (hooks[h] ?? []).forEach((f) => f(...a));
 const get = (o, p) => p.split(".").reduce((x, k) => x?.[k], o);
 const put = (o, p, v) => { const ks = p.split("."); const l = ks.pop(); ks.reduce((x, k) => (x[k] ??= {}), o)[l] = v; };
-let nextId = 1, granted, warnings, pulls;
+let nextId = 1, funds = {}, granted, warnings, pulls;
 const wait = () => new Promise((r) => setTimeout(r, 20));
 
 class Items extends Map {
@@ -47,7 +47,7 @@ globalThis.ui = { notifications: { warn: (m) => warnings.push(m), info() {}, err
 globalThis.ChatMessage = { create: async () => {}, getSpeaker: () => ({}) };
 globalThis.foundry = { utils: { getProperty: get }, applications: { api: { ApplicationV2: class {} }, instances: new Map() } };
 globalThis.canvas = {};
-const currency = { getCurrency: () => ({}), getBalance: () => 0, modifyBalance: async (_a, id, n) => { granted[id] = (granted[id] ?? 0) + n; } };
+const currency = { getCurrency: () => ({}), getBalance: (_a, id) => funds[id] ?? 0, modifyBalance: async (_a, id, n) => { funds[id] = (funds[id] ?? 0) + n; granted[id] = (granted[id] ?? 0) + n; } };
 globalThis.game = {
   user: { id: "gm", isGM: true, character: null }, users: { activeGM: null }, actors: Object.assign([], { getName: () => null }), combat: null,
   settings: { register: (_m, k, c) => { settings[k] = c.default; }, get: (m, k) => (k === "gacha-pools" ? pools : settings[k]) },
@@ -58,7 +58,7 @@ await import("../scripts/main.js");
 call("init"); call("ready"); await wait();
 const { deckCount, deckCap } = await import("../scripts/data.js");
 const { slotCard } = await import("../scripts/actions.js");
-beforeEach(() => { granted = {}; warnings = []; pulls = 0; });
+beforeEach(() => { funds = {}; granted = {}; warnings = []; pulls = 0; });
 const fill = async (a, n) => { await a.createEmbeddedDocuments("Item", Array.from({ length: n }, (_, i) => card(`C${i}`))); await wait(); };
 
 test("the 11th card turns back into its voucher; an upgrade makes room", async () => {
@@ -141,4 +141,28 @@ test("Steady Breath ends one chosen condition on the user only", async () => {
   assert.equal((await run(tired)).ok, true);
   assert.deepEqual(tired.updated, { "system.attributes.exhaustion": 0 });
   assert.equal((await run(who("Babs", []))).ok, false); // nothing to end: the card isn't spent
+});
+
+test("vouchers trade up one tier at a rising price, stopping at Heroic", async () => {
+  const { exchangeVouchers, promptExchange } = await import("../scripts/upgrades.js");
+  const a = makeActor();
+  for (const [from, to, cost] of [["common", "uncommon", 2], ["uncommon", "rare", 3], ["rare", "epic", 4], ["epic", "heroic", 5]]) {
+    funds = { [`voucher-${from}`]: cost * 2 - 1 };
+    assert.equal(await exchangeVouchers(a, from, 2), false); // one short: nothing changes
+    assert.deepEqual(funds, { [`voucher-${from}`]: cost * 2 - 1 });
+    assert.equal(await exchangeVouchers(a, from, 1), true);
+    assert.deepEqual(funds, { [`voucher-${from}`]: cost - 1, [`voucher-${to}`]: 1 });
+  }
+  for (const t of ["heroic", "mythic", "special", "celestial", "toString"]) { funds = { [`voucher-${t}`]: 99 }; assert.equal(await exchangeVouchers(a, t, 1), false); }
+  for (const n of [0, -1, NaN]) { funds = { "voucher-common": 9 }; assert.equal(await exchangeVouchers(a, "common", n), false); }
+  settings["exchange-common"] = 4; funds = { "voucher-common": 4 };
+  assert.equal(await exchangeVouchers(a, "common", 1), true); // prices are settings
+  settings["exchange-common"] = 2;
+
+  let html; funds = { "voucher-common": 3 };
+  foundry.applications.api.DialogV2 = { prompt: async (o) => { html = o.content; return { trade: "shard", n: 1 }; } };
+  await promptExchange(a);
+  assert.match(html, /value="common">2 Common Vouchers → 1 Uncommon Voucher \(you have 3\)/);
+  assert.match(html, /value="epic" disabled>5 Epic Vouchers → 1 Heroic Voucher/);
+  assert.deepEqual(funds, { "voucher-common": 0, "binder-shard": 1 }); // Shards still work
 });

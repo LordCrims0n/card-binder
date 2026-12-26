@@ -90,6 +90,10 @@ export function nextTier(tier) {
   return i >= 0 && i < TIERS.length - 1 ? TIERS[i + 1] : null;
 }
 
+/** Vouchers of a tier it takes to buy 1 of the next tier up. The price climbs each step, and the ladder stops at Heroic. */
+export const EXCHANGE_COST = { common: 2, uncommon: 3, rare: 4, epic: 5 };
+export const canExchange = (tier) => Object.hasOwn(EXCHANGE_COST, tier);
+
 /** Tiers a player may only hold a limited number of cards of at once (Deck + slots). */
 export const LIMITED_TIERS = ["special", "mythic", "relic", "legendary", "celestial"];
 

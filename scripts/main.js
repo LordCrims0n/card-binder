@@ -1,9 +1,9 @@
-import { WHEEL } from "./rules.js";
+import { WHEEL, EXCHANGE_COST, nextTier } from "./rules.js";
 import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards, isSlotted, qtyOf, splitSlotted } from "./data.js";
 import { syncPersistent, useAllowed, slotCard, removeCard, useCard, toPocket, cashIn } from "./actions.js";
 import { BinderWindow, rerenderBinder } from "./binder-window.js";
 import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
-import { exchangeShards, promptExchange, handlePage, pageSlot } from "./upgrades.js";
+import { exchangeShards, exchangeVouchers, promptExchange, handlePage, pageSlot } from "./upgrades.js";
 import { enforceLimit, enforceDeck, patchGacha, decorateGacha } from "./gacha.js";
 import { registerAutomationHooks, listenSocket } from "./automation/engine.js";
 import { ThreatHand, threatActor, ensureThreatActor, onThreatChat, grantThreat, promptThreat, openThreatGacha, playThreat, addThreatButton } from "./threat.js";
@@ -23,6 +23,13 @@ function registerSettings() {
     name: "Common Vouchers per Binder Shard", hint: "How many Common Vouchers one Binder Shard costs in the binder's Exchange.",
     scope: "world", config: true, type: Number, default: 3,
   });
+  const named = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  for (const [tier, cost] of Object.entries(EXCHANGE_COST)) {
+    game.settings.register(MOD, `exchange-${tier}`, {
+      name: `${named(tier)} Vouchers per ${named(nextTier(tier))} Voucher`, hint: `How many ${named(tier)} Vouchers buy 1 ${named(nextTier(tier))} Voucher in the binder's Exchange.`,
+      scope: "world", config: true, type: Number, default: cost,
+    });
+  }
   game.settings.register(MOD, "limitCap", {
     name: "Cards per rare tier", hint: "How many cards each of Special, Mythic, Relic, Legendary and Celestial a character may hold at once (Deck and slots). Extras turn back into their voucher.",
     scope: "world", config: true, type: Number, default: 1,
@@ -168,7 +175,7 @@ function registerHooks() {
 function init() {
   registerSettings();
   registerHooks();
-  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, useCard, toPocket, grantVouchers, promptVouchers, wallet, exchangeShards, promptExchange, cashIn,
+  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, useCard, toPocket, grantVouchers, promptVouchers, wallet, exchangeShards, exchangeVouchers, promptExchange, cashIn,
     threat: { open: () => ThreatHand.open(), gacha: openThreatGacha, grant: grantThreat, prompt: promptThreat, play: playThreat, actor: threatActor } };
   const mod = game.modules.get(MOD);
   if (mod) mod.api = api;
