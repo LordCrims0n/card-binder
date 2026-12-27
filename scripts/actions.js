@@ -1,5 +1,6 @@
 import { fitsSlot, roundCheck, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL } from "./rules.js";
 import { automate, contextFor, hasAutomation } from "./automation/engine.js";
+import { askGM } from "./remote.js";
 import { MOD, cardData, locationOf, isCard, actorUsage, unlockedSlots, wheelCard, qtyOf, deckCount, deckCap, splitSlotted } from "./data.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -132,6 +133,7 @@ export async function useCard(actor, item) {
 export async function cashIn(actor, item) {
   const cd = cardData(item);
   if (cd?.kind !== "voucher") return false;
+  if (!game.user.isGM) return askGM("cashIn", actor, { itemId: item.id });
   const paid = await globalThis.CardBinder?.grantVouchers?.(actor, 1, `cashing in ${item.name}`, cd.tier);
   if (!paid) return false;
   const qty = Number(item.system?.quantity) || 1;

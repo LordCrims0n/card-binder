@@ -53,3 +53,9 @@
 
 .cb-deck-count { margin-left: 0.3rem; padding: 0 7px; border: 1px solid #8a7350; border-radius: 9px; font-size: 0.8rem; }
 .cb-deck-count.cb-deck-full { border-color: #e0604c; color: #ff8d7a; }
+
+.cb-counts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.cb-count { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 8px; border-left: 4px solid var(--cb-color); border-radius: 4px; background: rgba(0, 0, 0, 0.25); }
+.cb-count i { color: var(--cb-color); width: 1.2em; text-align: center; }
+.cb-count span { flex: 1; }
+.cb-count.cb-none { opacity: 0.5; }

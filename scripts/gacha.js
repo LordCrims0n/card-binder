@@ -2,6 +2,7 @@ import { overLimit, deckOverflow, LIMITED_TIERS } from "./rules.js";
 import { MOD, isCard, cardData, qtyOf, deckCount, deckCap, deckFull } from "./data.js";
 import { esc, chat } from "./actions.js";
 import { grantVouchers, tierLabel } from "./vouchers.js";
+import { askGM } from "./remote.js";
 import { isThreatPool, ThreatHand, THREAT_POOL } from "./threat.js";
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -16,9 +17,10 @@ export function heldTiers(actor, excludeId = null) {
 export async function enforceLimit(actor, item) {
   const cd = cardData(item);
   if (!cd || cd.kind === "voucher" || !overLimit(heldTiers(actor, item.id), cd.tier, limitCap())) return false;
+  if (!game.user.isGM) return askGM("limit", actor, { itemId: item.id });
+  if (!await grantVouchers(actor, 1, `returning ${item.name}`, cd.tier)) return false; // no voucher to give back: keep the card
   await item.delete();
   await chat(actor, `<p><i class="fa-solid fa-hand"></i> <strong>${esc(actor.name)}</strong> can only hold ${limitCap()} ${cap(cd.tier)} card${limitCap() === 1 ? "" : "s"} at a time. <strong>${esc(item.name)}</strong> fades back into a ${esc(tierLabel(cd.tier))}.</p>`);
-  await grantVouchers(actor, 1, `returning ${item.name}`, cd.tier);
   return true;
 }
 
@@ -30,6 +32,7 @@ export async function enforceDeck(actor, item) {
   const limit = deckCap(actor);
   const over = deckOverflow(deckCount(actor, item.id), qty, limit);
   if (!over) return false;
+  if (!game.user.isGM) return askGM("deck", actor, { itemId: item.id });
   if (!await grantVouchers(actor, over, `returning ${item.name}`, cd.tier)) return false; // no voucher to give back: keep the card
   if (over < qty) await item.update({ "system.quantity": qty - over });
   else await item.delete();

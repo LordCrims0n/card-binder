@@ -114,8 +114,9 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
       <header class="cb-header">
         <img src="${esc(binderOf(actor)?.img ?? "icons/sundries/books/book-worn-brown.webp")}" alt="">
         <div><h2>Prosperity Card Binder</h2>${this.walletHTML()}<p>${used} / ${unlocked.reduce((a, i) => a + SLOT_SIZES[i], 0)} space used${combat ? ` · Cards used this round: ${usedThisRound} / ${capN}` : ""}</p></div>
+        <button type="button" data-cb-action="counts" data-tooltip="How many of each voucher this character has"><i class="fa-solid fa-ticket"></i> Vouchers</button>
         <button type="button" data-cb-action="exchange" data-tooltip="Trade vouchers up a tier (to Heroic), or for Binder Shards"><i class="fa-solid fa-right-left"></i> Exchange</button>
-        ${game.user.isGM ? `<button type="button" data-cb-action="vouchers"><i class="fa-solid fa-ticket"></i> Give vouchers</button>` : ""}
+        ${game.user.isGM ? `<button type="button" data-cb-action="vouchers"><i class="fa-solid fa-gift"></i> Give vouchers</button>` : ""}
       </header>
       <div class="cb-page">${slots}</div>
       <div class="cb-pocket" data-pocket>
@@ -147,6 +148,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
         if (action === "remove") return it && removeCard(actor, it);
         if (action === "trash") return it && trashCard(actor, it);
         if (action === "pocket") return it && toPocket(actor, it);
+        if (action === "counts") return globalThis.CardBinder?.showVouchers?.(actor);
         if (action === "vouchers") return globalThis.CardBinder?.promptVouchers?.(actor);
         if (action === "exchange") return globalThis.CardBinder?.promptExchange?.(actor);
       });

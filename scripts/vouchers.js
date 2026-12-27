@@ -8,6 +8,20 @@ export const voucherId = (tier) => `voucher-${tier}`;
 export const tierLabel = (tier) => `${tier.charAt(0).toUpperCase()}${tier.slice(1)} Voucher`;
 const TIER_COLORS = { common: "#9aa0a6", uncommon: "#4caf50", rare: "#2196f3", epic: "#9c27b0", heroic: "#ff9800", mythic: "#e91e63", relic: "#00bcd4", legendary: "#ffc107", celestial: "#f06292", special: "#d4af37" };
 
+/** Change a balance. False if the library refused (it answers { success: false } instead of throwing). */
+export async function changeBalance(actor, id, delta, reason) {
+  const res = await lib()?.modifyBalance(actor.id, id, delta, { source: MOD, reason });
+  return !!lib() && res?.success !== false && res !== false;
+}
+
+/** Swap `cost` of one currency for `n` of another; if the second half fails, the first is put back. */
+export async function swapBalance(actor, from, cost, to, n, reason) {
+  if (!await changeBalance(actor, from, -cost, reason)) return false;
+  if (await changeBalance(actor, to, n, reason)) return true;
+  await changeBalance(actor, from, cost, "Trade undone");
+  return false;
+}
+
 export function voucherBalance(actor, tier) {
   return Number(lib()?.getBalance(actor.id, voucherId(tier))) || 0;
 }
@@ -25,7 +39,7 @@ export async function grantVouchers(actor, n, reason, tier = "common") {
     warned = true;
     return false;
   }
-  await api.modifyBalance(actor.id, voucherId(tier), n, { source: MOD, reason: reason ?? tierLabel(tier) });
+  if (!await changeBalance(actor, voucherId(tier), n, reason ?? tierLabel(tier))) return false;
   const after = voucherBalance(actor, tier);
   await chat(actor, `<p class="cb-voucher"><i class="fa-solid fa-ticket" style="color:${TIER_COLORS[tier]}"></i> <strong>${esc(actor.name)}</strong> earns <strong style="color:${TIER_COLORS[tier]}">${n} ${esc(tierLabel(tier))}${n === 1 ? "" : "s"}</strong>${reason ? ` for ${esc(reason)}` : ""}! <span class="cb-hint">(now ${after})</span></p>`);
   return true;
@@ -50,4 +64,21 @@ export async function promptVouchers(actor) {
     rejectClose: false,
   });
   if (res?.n > 0) await grantVouchers(actor, Math.floor(res.n), "from the GM", res.tier);
+}
+
+/** Every voucher tier and how many the character has, zeros included. */
+export function voucherTable(actor) {
+  const shards = Number(lib()?.getBalance(actor.id, "binder-shard")) || 0;
+  const row = (icon, color, label, n) => `<li class="cb-count${n ? "" : " cb-none"}" style="--cb-color:${color}"><i class="fa-solid ${icon}"></i><span>${label}</span><strong>${n}</strong></li>`;
+  return `<ul class="cb-counts">${VOUCHER_TIERS.map((t) => row("fa-ticket", TIER_COLORS[t], tierLabel(t), voucherBalance(actor, t))).join("")}${row("fa-gem", "#b08d57", "Binder Shard", shards)}</ul>`;
+}
+
+export function showVouchers(actor) {
+  return foundry.applications.api.DialogV2.prompt({
+    window: { title: `Vouchers: ${actor.name}`, icon: "fa-solid fa-ticket" },
+    position: { width: 320 },
+    content: voucherTable(actor),
+    ok: { label: "Close" },
+    rejectClose: false,
+  });
 }

@@ -1,7 +1,8 @@
 import { SLOT_NAMES, EXCHANGE_COST, canExchange, nextTier } from "./rules.js";
 import { MOD, unlockedSlots, deckCap } from "./data.js";
 import { esc, chat } from "./actions.js";
-import { voucherId, voucherBalance, tierLabel } from "./vouchers.js";
+import { voucherId, voucherBalance, tierLabel, changeBalance, swapBalance } from "./vouchers.js";
+import { askGM } from "./remote.js";
 
 export const SHARD = "binder-shard";
 const lib = () => game.modules.get("glitchsmith-lib")?.api?.currency ?? null;
@@ -11,6 +12,8 @@ export const pageSlot = (item) => {
   const s = item?.flags?.[MOD]?.page;
   return Number.isInteger(s) ? s : null;
 };
+
+const failed = () => { ui.notifications.error("The trade didn't go through. No vouchers were spent."); return false; };
 
 export function balances(actor) {
   return { shards: balance(actor, SHARD) };
@@ -26,8 +29,8 @@ export async function exchangeShards(actor, n) {
   const cost = n * rate;
   const have = voucherBalance(actor, "common");
   if (have < cost) { ui.notifications.warn(`${n} Shard${n === 1 ? "" : "s"} costs ${cost} Common Vouchers; ${actor.name} has ${have}.`); return false; }
-  await api.modifyBalance(actor.id, voucherId("common"), -cost, { source: MOD, reason: "Exchange for Binder Shards" });
-  await api.modifyBalance(actor.id, SHARD, n, { source: MOD, reason: "Exchanged from Common Vouchers" });
+  if (!game.user.isGM) return askGM("shards", actor, { n });
+  if (!await swapBalance(actor, voucherId("common"), cost, SHARD, n, "Exchange for Binder Shards")) return failed();
   await chat(actor, `<p><i class="fa-solid fa-gem"></i> <strong>${esc(actor.name)}</strong> trades ${cost} Common Vouchers for <strong>${n} Binder Shard${n === 1 ? "" : "s"}</strong>.</p>`);
   return true;
 }
@@ -46,8 +49,8 @@ export async function exchangeVouchers(actor, tier, n) {
   const have = voucherBalance(actor, tier);
   const many = (count, t) => `${count} ${tierLabel(t)}${count === 1 ? "" : "s"}`;
   if (have < cost) { ui.notifications.warn(`${many(n, to)} cost${n === 1 ? "s" : ""} ${many(cost, tier)}; ${actor.name} has ${have}.`); return false; }
-  await api.modifyBalance(actor.id, voucherId(tier), -cost, { source: MOD, reason: `Exchange for ${tierLabel(to)}` });
-  await api.modifyBalance(actor.id, voucherId(to), n, { source: MOD, reason: `Exchanged from ${tierLabel(tier)}` });
+  if (!game.user.isGM) return askGM("exchange", actor, { tier, n });
+  if (!await swapBalance(actor, voucherId(tier), cost, voucherId(to), n, `Exchange for ${tierLabel(to)}`)) return failed();
   await chat(actor, `<p><i class="fa-solid fa-right-left"></i> <strong>${esc(actor.name)}</strong> trades ${many(cost, tier)} for <strong>${many(n, to)}</strong>.</p>`);
   return true;
 }
@@ -79,7 +82,8 @@ export async function handlePage(item) {
   if (!actor || slot == null) return;
   const open = unlockedSlots(actor);
   if (open.includes(slot)) {
-    await lib()?.modifyBalance(actor.id, SHARD, 1, { source: MOD, reason: "Duplicate Arcana Page" });
+    if (!game.user.isGM) return askGM("page", actor, { itemId: item.id });
+    if (!await changeBalance(actor, SHARD, 1, "Duplicate Arcana Page")) return false;
     await chat(actor, `<p><i class="fa-solid fa-book-open"></i> <strong>${esc(actor.name)}</strong> already has <strong>${esc(SLOT_NAMES[slot])}</strong>. The page dissolves back into <strong>1 Binder Shard</strong>.</p>`);
   } else {
     const extra = [...new Set([...(actor.getFlag(MOD, "unlocked") ?? []), slot])];
@@ -87,4 +91,5 @@ export async function handlePage(item) {
     await chat(actor, `<p><i class="fa-solid fa-unlock"></i> <strong>${esc(actor.name)}</strong> binds a new page into their Prosperity Card Binder: <strong>${esc(SLOT_NAMES[slot])}</strong> is unlocked! Their Deck now holds <strong>${deckCap(actor)}</strong> cards.</p>`);
   }
   await item.delete();
+  return true;
 }

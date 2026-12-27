@@ -2,7 +2,8 @@ import { WHEEL, EXCHANGE_COST, nextTier } from "./rules.js";
 import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards, isSlotted, qtyOf, splitSlotted, guardFromImport, guardHeldCards } from "./data.js";
 import { syncPersistent, collectLoose, useAllowed, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
 import { BinderWindow, rerenderBinder, addBinderButton } from "./binder-window.js";
-import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
+import { onChatMessage, grantVouchers, promptVouchers, showVouchers, wallet } from "./vouchers.js";
+import { onGM, listenRemote } from "./remote.js";
 import { exchangeShards, exchangeVouchers, promptExchange, handlePage, pageSlot } from "./upgrades.js";
 import { enforceLimit, enforceDeck, patchGachaWhenReady, decorateGacha, decorateReveal, addGachaButton } from "./gacha.js";
 import { registerAutomationHooks, listenSocket } from "./automation/engine.js";
@@ -167,6 +168,7 @@ function registerHooks() {
   Hooks.on("renderActorSheetV2", decorateSheet);
   Hooks.on("renderApplicationV2", decorateGacha);
   Hooks.on("renderApplicationV2", decorateReveal);
+  for (const h of ["createSetting", "updateSetting"]) Hooks.on(h, refreshBinders); // open binders show new balances at once
   Hooks.on("getHeaderControlsDocumentSheetV2", (app, controls) => {
     const actor = app.document;
     if (!game.user.isGM || actor?.documentName !== "Actor" || actor.type !== "character") return;
@@ -179,10 +181,25 @@ function registerHooks() {
   registerAutomationHooks();
 }
 
+/** What the GM's game does when a player asks. Each one checks the balance or card again before changing anything. */
+function registerJobs() {
+  const withItem = (fn) => (actor, { itemId }) => { const item = actor.items.get(itemId); return item ? fn(actor, item) : false; };
+  onGM("exchange", (actor, { tier, n }) => exchangeVouchers(actor, tier, n));
+  onGM("shards", (actor, { n }) => exchangeShards(actor, n));
+  onGM("cashIn", withItem(cashIn));
+  onGM("limit", withItem(enforceLimit));
+  onGM("deck", withItem(enforceDeck));
+  onGM("page", withItem((actor, item) => (pageSlot(item) == null ? false : handlePage(item))));
+}
+
+const isWallet = (setting) => setting?.key === "glitchsmith-lib.currency.wallets";
+const refreshBinders = (setting) => { if (isWallet(setting)) game.actors.forEach(rerenderBinder); };
+
 function init() {
   registerSettings();
   registerHooks();
-  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, trashCard, useCard, toPocket, grantVouchers, promptVouchers, wallet, exchangeShards, exchangeVouchers, promptExchange, cashIn,
+  registerJobs();
+  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, trashCard, useCard, toPocket, grantVouchers, promptVouchers, showVouchers, wallet, exchangeShards, exchangeVouchers, promptExchange, cashIn,
     threat: { open: () => ThreatHand.open(), gacha: openThreatGacha, grant: grantThreat, prompt: promptThreat, play: playThreat, actor: threatActor } };
   const mod = game.modules.get(MOD);
   if (mod) mod.api = api;
@@ -192,6 +209,7 @@ function init() {
 async function ready() {
   patchGachaWhenReady();
   listenSocket();
+  listenRemote();
   await provisionBinders();
   if (iAmGM()) await ensureThreatActor();
 }
