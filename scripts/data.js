@@ -7,6 +7,22 @@ export const BINDER_IMG = "icons/sundries/books/book-worn-brown.webp";
 export const isBinder = (item) => !!item?.getFlag?.(MOD, "binder");
 export const isCard = (item) => !!item?.flags?.[MOD]?.card;
 
+/**
+ * DDB Importer deletes everything on a character that isn't in D&D Beyond, unless the item carries this flag.
+ * (Its "Ignore non-DDB items" option does the same, but it's off by default and set per user.)
+ */
+const importGuard = { flags: { ddbimporter: { ignoreItemImport: true } } };
+export const needsImportGuard = (item) => (isCard(item) || isBinder(item)) && item.flags?.ddbimporter?.ignoreItemImport !== true;
+/** Mark a card or binder as it's being added to a character (preCreateItem). */
+export function guardFromImport(item) {
+  if (item.parent && needsImportGuard(item)) item.updateSource(structuredClone(importGuard));
+}
+/** Mark the ones a character already holds. */
+export async function guardHeldCards(actor) {
+  const list = actor.items.filter(needsImportGuard).map((i) => ({ _id: i.id, ...structuredClone(importGuard) }));
+  if (list.length) await actor.updateEmbeddedDocuments("Item", list);
+}
+
 /** { tier, kind, size } for a Prosperity Card, or null. kind is "oneshot", "persistent" or "voucher". */
 export function cardData(item) {
   const c = item?.flags?.[MOD]?.card;

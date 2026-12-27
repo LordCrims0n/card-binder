@@ -1,5 +1,5 @@
 import { WHEEL, EXCHANGE_COST, nextTier } from "./rules.js";
-import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards, isSlotted, qtyOf, splitSlotted } from "./data.js";
+import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards, isSlotted, qtyOf, splitSlotted, guardFromImport, guardHeldCards } from "./data.js";
 import { syncPersistent, useAllowed, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
 import { BinderWindow, rerenderBinder, addBinderButton } from "./binder-window.js";
 import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
@@ -55,6 +55,7 @@ async function provisionBinders() {
   for (const actor of game.actors) {
     if (!isPlayerCharacter(actor)) continue;
     await ensureBinder(actor);
+    await guardHeldCards(actor);
     // Special cards placed across the base slots (v1.1) move into The Wheel; cards in locked slots go back to the Deck.
     const open = [...unlockedSlots(actor), WHEEL];
     const fix = slottedCards(actor).flatMap((c) => {
@@ -123,6 +124,8 @@ function registerHooks() {
     if (iAmGM() && "ownership" in changes && isPlayerCharacter(actor)) ensureBinder(actor);
     rerenderBinder(actor);
   });
+
+  Hooks.on("preCreateItem", guardFromImport);
 
   // New cards on a player character go into the binder's pocket.
   Hooks.on("createItem", (item, options, userId) => {

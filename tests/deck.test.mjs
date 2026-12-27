@@ -233,3 +233,19 @@ test("the token controls' binder button opens the selected character's binder, e
   assert.equal(opened.length, 3); assert.match(warnings.at(-1), /Select a player character/);
   BinderWindow.open = open; canvas.tokens = undefined;
 });
+
+test("cards and binders are marked so a D&D Beyond import leaves them alone", async () => {
+  const { guardHeldCards } = await import("../scripts/data.js");
+  const marked = (i) => i.flags?.ddbimporter?.ignoreItemImport === true;
+  const incoming = (d, parent) => { const i = Object.assign(new FakeItem(parent, d), { updateSource(c) { this.flags.ddbimporter = { ...this.flags.ddbimporter, ...c.flags.ddbimporter }; } }); call("preCreateItem", i); return i; };
+  const a = makeActor();
+  assert.ok(marked(incoming(card("Keen Edge"), a)));
+  assert.ok(marked(incoming({ name: "Prosperity Card Binder", flags: { "card-binder": { binder: true } } }, a)));
+  assert.ok(!marked(incoming({ name: "Rope", flags: {} }, a))); // ordinary gear still follows D&D Beyond
+  assert.ok(!marked(incoming(card("Keen Edge"), null))); // the originals in the Items list stay as they are
+
+  await a.createEmbeddedDocuments("Item", [card("Bulwark"), { name: "Rope", flags: {} }, { ...card("Rally"), flags: { ...card("Rally").flags, ddbimporter: { ignoreItemImport: true } } }]); await wait();
+  let sent; a.updateEmbeddedDocuments = async (_t, l) => { sent = l; };
+  await guardHeldCards(a);
+  assert.deepEqual(sent, [{ _id: a.items.find((i) => i.name === "Bulwark").id, flags: { ddbimporter: { ignoreItemImport: true } } }]);
+});
