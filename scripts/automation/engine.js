@@ -347,14 +347,14 @@ export async function automate(ctx) {
     case "light": {
       if (!token) { ui.notifications.warn(`${actor.name} has no token on this scene.`); return { ok: false }; }
       const previous = token.document.toObject().light;
-      await write({ op: "update", uuid: token.document.uuid, data: { "light.bright": spec.bright, "light.dim": spec.dim } });
+      await write({ op: "update", uuid: token.document.uuid, data: { "light.bright": Math.max(spec.bright, previous.bright ?? 0), "light.dim": Math.max(spec.dim, previous.dim ?? 0) } });
       await addEffects(actor, effectData(source, { seconds: spec.seconds, extra: { light: { token: token.document.uuid, previous } } }));
-      return { ok: true, note: `Light shines from ${actor.name}'s hand for 1 hour.` };
+      return { ok: true, note: `${spec.bright ? "Light" : "Dim light"} shines from ${actor.name}'s hand for 1 hour.` };
     }
 
     case "timed": {
       const list = spec.who === "party" ? party() : spec.who === "selfTarget" && target?.actor ? [actor, target.actor] : [actor];
-      for (const a of list) await addEffects(a, effectData({ ...source, description: spec.label }, { seconds: spec.seconds }));
+      for (const a of list) await addEffects(a, effectData({ ...source, description: spec.label }, { seconds: spec.seconds, changes: spec.changes ?? [] }));
       return { ok: true, note: `${spec.label}: ${list.map((a) => esc(a.name)).join(", ")}.` };
     }
 

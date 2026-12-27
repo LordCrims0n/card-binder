@@ -1,6 +1,6 @@
 import { SLOT_SIZES, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL, fittingSlots } from "./rules.js";
 import { MOD, cardData, locationOf, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots, wheelCard, deckCount, deckCap, deckFull, qtyOf } from "./data.js";
-import { esc, slotCard, removeCard, useCard, toPocket, cashIn } from "./actions.js";
+import { esc, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
 
 export const TIER_COLORS = {
   special: "#d4af37", common: "#9aa0a6", uncommon: "#4caf50", rare: "#2196f3", epic: "#9c27b0", heroic: "#ff9800",
@@ -74,6 +74,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
       controls = fits.length
         ? `<select data-cb-action="slot" data-tooltip="Slot it"><option value="">Slot…</option>${fits.map((i) => `<option value="${i}">${esc(SLOT_NAMES[i])}${special ? "" : ` (size ${SLOT_SIZES[i]})`}</option>`).join("")}</select>`
         : `<select disabled data-tooltip="${why}"><option>${label}</option></select>`;
+      controls += `<a data-cb-action="trash" data-tooltip="Trash (destroys it)"><i class="fa-solid fa-trash"></i></a>`;
     }
     return `<div class="cb-card" draggable="${!slotted}" data-item-id="${item.id}" style="--cb-color:${color}" data-tooltip="${tip}">
       <img src="${esc(item.img)}" alt=""><span class="cb-name">${esc(item.name)}${qtyOf(item) > 1 ? ` ×${qtyOf(item)}` : ""}</span><span class="cb-size">${cd.kind === "voucher" ? `<i class="fa-solid fa-ticket"></i>` : cd.size}</span>
@@ -144,6 +145,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
         if (action === "use") return it && useCard(actor, it);
         if (action === "cash") return it && cashIn(actor, it);
         if (action === "remove") return it && removeCard(actor, it);
+        if (action === "trash") return it && trashCard(actor, it);
         if (action === "pocket") return it && toPocket(actor, it);
         if (action === "vouchers") return globalThis.CardBinder?.promptVouchers?.(actor);
         if (action === "exchange") return globalThis.CardBinder?.promptExchange?.(actor);

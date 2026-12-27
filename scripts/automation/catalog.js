@@ -17,8 +17,8 @@
  *  ward0      — drop to 1 instead of 0, once
  *  cleanse    — { which:"choose"|"all", list:[conditions]|"any", who:"self" (else the target), heal }
  *  move       — { feet | "speed" } to a clicked spot, no opportunity attacks
- *  light      — { bright, dim, seconds }
- *  timed      — { seconds, who:"self"|"selfTarget"|"party", label }
+ *  light      — { bright, dim, seconds }; never shrinks a brighter light already carried
+ *  timed      — { seconds, who:"self"|"selfTarget"|"party", label, changes (optional effect changes) }
  *  help       — target ally gets advantage on its next attack or ability check
  *  omen       — { ability, dc, status, feet }: hostile creatures nearby save or gain the condition until the end of their next turn
  *  cripple    — target: speed 0, disadvantage on attacks and checks until the end of its next turn
@@ -51,9 +51,10 @@ export const PROSPERITY = {
   "Divine Intercession": { do: "cleanse", which: "all", heal: "2d8 + @level" },
   "Fortuitous Circumstance": manual,
   // The 5e set
-  "Helping Hand": { do: "help" },
+  "Helping Hand": manual, // acts on a check that already failed
   "Second Look": manual,
-  "Pocket Light": { do: "light", bright: 20, dim: 40, seconds: 3600 },
+  "Pocket Light": { do: "light", bright: 0, dim: 20, seconds: 3600 },
+  "Trail Boots": { do: "timed", seconds: 3600, who: "self", label: "Ignores difficult terrain", changes: [{ key: "system.attributes.movement.ignoredDifficultTerrain", type: "add", value: "all", phase: "initial" }] },
   "Steady Breath": { do: "cleanse", which: "choose", list: "any", who: "self" },
   "Smelling Salts": { do: "stabilize" },
   "Polyglot's Whisper": { do: "timed", seconds: 60, who: "self", label: "Understands every spoken language (can't speak them)" },

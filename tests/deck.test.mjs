@@ -166,3 +166,52 @@ test("vouchers trade up one tier at a rising price, stopping at Heroic", async (
   assert.match(html, /value="epic" disabled>8 Epic Vouchers → 1 Heroic Voucher/);
   assert.deepEqual(funds, { "voucher-common": 0, "binder-shard": 1 }); // Shards still work
 });
+
+test("trashing a Deck card destroys one copy, gives nothing back, and asks first", async () => {
+  const { trashCard } = await import("../scripts/actions.js");
+  let answer = false, asked = 0, during = null;
+  foundry.applications.api.DialogV2 = { confirm: async () => { asked++; await during?.(); return answer; } };
+  const a = makeActor(); await fill(a, 3);
+  const [c0, c1, c2] = a.items.filter(() => true);
+  assert.equal(await trashCard(a, c0), false); // "No": nothing happens
+  assert.equal(deckCount(a), 3);
+  answer = true;
+  await c0.update({ "system.quantity": 2 }); await wait();
+  assert.equal(await trashCard(a, c0), true); await wait();
+  assert.equal(c0.system.quantity, 1);
+  assert.equal(await trashCard(a, c0), true); await wait();
+  assert.equal(a.items.has(c0.id), false);
+  assert.equal(deckCount(a), 2);
+  assert.deepEqual(granted, {}); // no voucher back
+  await slotCard(a, c1, 0); await wait();
+  asked = 0;
+  assert.equal(await trashCard(a, c1), false); // slotted cards use Remove
+  assert.equal(asked, 0);
+  during = () => slotCard(a, c2, 1); // slotted while the question was open
+  assert.equal(await trashCard(a, c2), false);
+  assert.equal(a.items.has(c2.id), true);
+});
+
+test("Trail Boots, Pocket Light, Helping Hand and Second Look do what their art says", async () => {
+  const { automate } = await import("../scripts/automation/engine.js");
+  const { hasAutomation } = await import("../scripts/automation/engine.js");
+  game.time = { worldTime: 100 };
+  const run = async (name, light) => {
+    const effects = [], updates = [];
+    const actor = { name: "Babs", uuid: "Babs", isOwner: true, system: {}, async createEmbeddedDocuments(_t, d) { effects.push(...d); } };
+    const document = { uuid: "Token", isOwner: true, toObject: () => ({ light }), async update(d) { updates.push(d); } };
+    globalThis.fromUuid = async (u) => (u === "Token" ? document : actor);
+    globalThis.fromUuidSync = (u) => (u === "Token" ? document : actor);
+    assert.equal((await automate({ deck: "prosperity", source: { name }, actor, token: { document }, targets: [] })).ok, true);
+    return { effects, updates };
+  };
+  const boots = await run("Trail Boots");
+  assert.deepEqual(boots.effects[0].changes.map((c) => [c.key, c.type, c.value]), [["system.attributes.movement.ignoredDifficultTerrain", "add", "all"]]);
+  assert.equal(boots.effects[0].flags["card-binder"].endsAt, 3700);
+  const dark = await run("Pocket Light", { bright: 0, dim: 0 });
+  assert.deepEqual(dark.updates, [{ "light.bright": 0, "light.dim": 20 }]);
+  assert.deepEqual(dark.effects[0].flags["card-binder"].light.previous, { bright: 0, dim: 0 });
+  const torch = await run("Pocket Light", { bright: 20, dim: 40 });
+  assert.deepEqual(torch.updates, [{ "light.bright": 20, "light.dim": 40 }]); // doesn't dim a torch
+  for (const n of ["Helping Hand", "Second Look"]) assert.equal(hasAutomation("prosperity", n), false);
+});

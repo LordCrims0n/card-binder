@@ -15,7 +15,7 @@ test("every one-shot card in both decks has a valid spec", () => {
     if (s.do === "rider") for (const k of s.on) assert.ok(RIDER_KINDS.includes(k), k);
   }
   assert.equal(specFor("threat", "Opportune Deflection").penalty, "4");
-  assert.equal(specFor("prosperity", "Trail Boots"), null);
+  assert.equal(specFor("prosperity", "Iron Hide"), null);
 });
 
 test("roll kinds from dnd5e hook names", () => {

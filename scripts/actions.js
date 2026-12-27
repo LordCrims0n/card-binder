@@ -61,6 +61,23 @@ export async function removeCard(actor, item) {
   return true;
 }
 
+/** Throw away one copy of an unslotted card. No voucher comes back. */
+export async function trashCard(actor, item) {
+  const inDeck = () => actor.items.has(item.id) && isCard(item) && cardData(item).kind !== "voucher" && locationOf(item)?.where === "pocket";
+  if (!inDeck()) { ui.notifications.warn("Only unslotted cards in the Deck can be trashed."); return false; }
+  const ok = await foundry.applications.api.DialogV2.confirm({
+    window: { title: `Trash ${item.name}?` },
+    content: `<p>This <strong>destroys ${qtyOf(item) > 1 ? "one copy of " : ""}${esc(item.name)}</strong> and doesn't give a voucher back. This can't be undone.</p>`,
+    rejectClose: false,
+  });
+  if (!ok || !inDeck()) return false; // it may have been slotted or used while the question was open
+  const qty = qtyOf(item);
+  if (qty > 1) await item.update({ "system.quantity": qty - 1 });
+  else await item.delete();
+  await chat(actor, `<p><i class="fa-solid fa-trash"></i> <strong>${esc(actor.name)}</strong> trashes <strong>${esc(item.name)}</strong> from their Deck.</p>`);
+  return true;
+}
+
 /* ---------- using cards ---------- */
 
 let allowUse = null;

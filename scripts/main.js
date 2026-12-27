@@ -1,6 +1,6 @@
 import { WHEEL, EXCHANGE_COST, nextTier } from "./rules.js";
 import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards, isSlotted, qtyOf, splitSlotted } from "./data.js";
-import { syncPersistent, useAllowed, slotCard, removeCard, useCard, toPocket, cashIn } from "./actions.js";
+import { syncPersistent, useAllowed, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
 import { BinderWindow, rerenderBinder } from "./binder-window.js";
 import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
 import { exchangeShards, exchangeVouchers, promptExchange, handlePage, pageSlot } from "./upgrades.js";
@@ -176,7 +176,7 @@ function registerHooks() {
 function init() {
   registerSettings();
   registerHooks();
-  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, useCard, toPocket, grantVouchers, promptVouchers, wallet, exchangeShards, exchangeVouchers, promptExchange, cashIn,
+  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, trashCard, useCard, toPocket, grantVouchers, promptVouchers, wallet, exchangeShards, exchangeVouchers, promptExchange, cashIn,
     threat: { open: () => ThreatHand.open(), gacha: openThreatGacha, grant: grantThreat, prompt: promptThreat, play: playThreat, actor: threatActor } };
   const mod = game.modules.get(MOD);
   if (mod) mod.api = api;
