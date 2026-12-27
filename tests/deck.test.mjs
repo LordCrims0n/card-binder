@@ -215,3 +215,21 @@ test("Trail Boots, Pocket Light, Helping Hand and Second Look do what their art 
   assert.deepEqual(torch.updates, [{ "light.bright": 20, "light.dim": 40 }]); // doesn't dim a torch
   for (const n of ["Helping Hand", "Second Look"]) assert.equal(hasAutomation("prosperity", n), false);
 });
+
+test("the token controls' binder button opens the selected character's binder, else the player's own", async () => {
+  const { BinderWindow } = await import("../scripts/binder-window.js");
+  const controls = { tokens: { tools: {} } };
+  call("getSceneControlButtons", controls);
+  const { cbBinder, cbGacha } = controls.tokens.tools;
+  assert.ok(cbBinder.order < cbGacha.order); // sits above the gacha
+  const opened = [], open = BinderWindow.open;
+  BinderWindow.open = (a) => opened.push(a);
+  const pc = (o = {}) => Object.assign(makeActor(), { isOwner: true }, o);
+  const mine = pc(), picked = pc(), notMine = pc({ isOwner: false }), goblin = pc({ type: "npc" });
+  const click = (selected, character) => { canvas.tokens = { controlled: selected.map((actor) => ({ actor })) }; game.user.character = character; cbBinder.onChange(); };
+  click([picked], mine); click([], mine); click([goblin, notMine], mine);
+  assert.deepEqual(opened, [picked, mine, mine]);
+  click([goblin], null);
+  assert.equal(opened.length, 3); assert.match(warnings.at(-1), /Select a player character/);
+  BinderWindow.open = open; canvas.tokens = undefined;
+});

@@ -1,5 +1,5 @@
 import { SLOT_SIZES, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL, fittingSlots } from "./rules.js";
-import { MOD, cardData, locationOf, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots, wheelCard, deckCount, deckCap, deckFull, qtyOf } from "./data.js";
+import { MOD, cardData, locationOf, isPlayerCharacter, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots, wheelCard, deckCount, deckCap, deckFull, qtyOf } from "./data.js";
 import { esc, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
 
 export const TIER_COLORS = {
@@ -176,3 +176,18 @@ export function rerenderBinder(actor) {
   if (actor) foundry.applications.instances.get(`card-binder-${actor.id}`)?.render();
 }
 
+/** Binder button in the token controls, above the gacha: opens the selected character's binder, or the player's own. */
+export function addBinderButton(controls) {
+  const tokens = controls.tokens ?? controls.token;
+  if (!tokens?.tools) return;
+  tokens.tools.cbBinder = {
+    name: "cbBinder", title: "Prosperity Card Binder", icon: "fa-solid fa-book-open", order: 97,
+    button: true, visible: true,
+    onChange: () => {
+      const selected = (canvas?.tokens?.controlled ?? []).map((t) => t.actor);
+      const actor = [...selected, game.user.character].find((a) => isPlayerCharacter(a) && a.isOwner);
+      if (actor) return BinderWindow.open(actor);
+      ui.notifications.warn("Select a player character's token to open its Card Binder.");
+    },
+  };
+}

@@ -1,7 +1,7 @@
 import { WHEEL, EXCHANGE_COST, nextTier } from "./rules.js";
 import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards, isSlotted, qtyOf, splitSlotted } from "./data.js";
 import { syncPersistent, useAllowed, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
-import { BinderWindow, rerenderBinder } from "./binder-window.js";
+import { BinderWindow, rerenderBinder, addBinderButton } from "./binder-window.js";
 import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
 import { exchangeShards, exchangeVouchers, promptExchange, handlePage, pageSlot } from "./upgrades.js";
 import { enforceLimit, enforceDeck, patchGachaWhenReady, decorateGacha, addGachaButton } from "./gacha.js";
@@ -146,6 +146,7 @@ function registerHooks() {
   Hooks.on("deleteItem", (item) => item.parent && rerenderBinder(item.parent));
   for (const h of ["createItem", "updateItem", "deleteItem"]) Hooks.on(h, (item) => { if (item.parent && item.parent === threatActor()) ThreatHand.rerender(); });
   Hooks.on("getSceneControlButtons", addThreatButton);
+  Hooks.on("getSceneControlButtons", addBinderButton);
   Hooks.on("getSceneControlButtons", addGachaButton);
   Hooks.on("updateCombat", (combat, changes) => {
     if ("round" in changes) combat.combatants.forEach((c) => c.actor && rerenderBinder(c.actor));
