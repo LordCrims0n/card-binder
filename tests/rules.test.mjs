@@ -113,10 +113,10 @@ test("limited tiers: one card each of Special and Mythic–Celestial", () => {
 
 import { deckLimit, deckOverflow } from "../scripts/rules.js";
 
-test("Deck holds 10 cards, plus 1 per unlocked page", () => {
-  assert.equal(deckLimit(), 10);
-  assert.equal(deckLimit([0, 1]), 11);
-  assert.equal(deckLimit([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 19);
+test("Deck holds 6 cards, plus 1 per unlocked page", () => {
+  assert.equal(deckLimit(), 6);
+  assert.equal(deckLimit([0, 1]), 7);
+  assert.equal(deckLimit([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 15);
   assert.equal(deckLimit([0, 7], 12), 13);
   assert.equal(deckOverflow(9, 1, 10), 0);
   assert.equal(deckOverflow(10, 1, 10), 1);

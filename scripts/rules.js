@@ -106,7 +106,7 @@ export function overLimit(heldTiers, tier, cap = 1) {
 }
 
 /** Cards the Deck holds: `base`, plus 1 for every slot unlocked beyond the starting ones. Slotted cards don't count. */
-export const DECK_BASE = 10;
+export const DECK_BASE = 6;
 export function deckLimit(unlocked = BASE_SLOTS, base = DECK_BASE) {
   return base + unlocked.filter((i) => !BASE_SLOTS.includes(i)).length;
 }

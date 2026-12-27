@@ -58,6 +58,8 @@ await import("../scripts/main.js");
 call("init"); call("ready"); await wait();
 const { deckCount, deckCap } = await import("../scripts/data.js");
 const { slotCard } = await import("../scripts/actions.js");
+const DEFAULT_CAP = settings.deckCap;
+settings.deckCap = 10; // the tests below fill a 10-card Deck
 beforeEach(() => { funds = {}; granted = {}; warnings = []; pulls = 0; });
 const fill = async (a, n) => { await a.createEmbeddedDocuments("Item", Array.from({ length: n }, (_, i) => card(`C${i}`))); await wait(); };
 
@@ -284,4 +286,13 @@ test("a new character has only The Spark; The Coin's page opens The Coin", async
   await a.createEmbeddedDocuments("Item", [{ name: "Arcana Page: The Coin", flags: { "card-binder": { page: 1 } } }]); await wait();
   assert.deepEqual(funds, { "binder-shard": 1 }); // a second copy becomes a Shard
   assert.deepEqual([1, 2, 3, 4, 5, 9].map(pageSource), ["Common gacha", "Common gacha", "Uncommon gacha", "Uncommon gacha", "Arcana Pages gacha", "Arcana Pages gacha"]);
+});
+
+test("by default the Deck holds 6 with only The Spark, 7 after a page", async () => {
+  settings.deckCap = DEFAULT_CAP;
+  const a = makeActor(); await fill(a, 7);
+  assert.equal(deckCount(a), 6);
+  assert.deepEqual(granted, { "voucher-common": 1 });
+  assert.equal(deckCap(makeActor([1])), 7);
+  settings.deckCap = 10;
 });

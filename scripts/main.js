@@ -1,4 +1,4 @@
-import { WHEEL, EXCHANGE_COST, nextTier } from "./rules.js";
+import { WHEEL, EXCHANGE_COST, DECK_BASE, nextTier } from "./rules.js";
 import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards, isSlotted, qtyOf, splitSlotted, guardFromImport, guardHeldCards } from "./data.js";
 import { syncPersistent, collectLoose, useAllowed, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
 import { BinderWindow, rerenderBinder, addBinderButton } from "./binder-window.js";
@@ -37,7 +37,7 @@ function registerSettings() {
   });
   game.settings.register(MOD, "deckCap", {
     name: "Deck size", hint: "How many unslotted Prosperity Cards a character can hold before any upgrades. Each unlocked Arcana Page adds 1. Slotted cards and voucher cards don't count. Extras turn back into their voucher.",
-    scope: "world", config: true, type: Number, default: 10,
+    scope: "world", config: true, type: Number, default: DECK_BASE,
     onChange: () => game.actors.forEach(rerenderBinder),
   });
   game.settings.register(MOD, "threatVouchers", {
