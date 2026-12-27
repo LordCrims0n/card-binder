@@ -30,11 +30,12 @@ test("it gives up quietly if Unboxing never loads", async () => {
   assert.equal(await patchGachaWhenReady({ tries: 2, delay: 1 }), false);
 });
 
-test("the token controls get a gacha button that opens the gacha", () => {
+test("the token controls get a gacha button even when they're built before Unboxing loads", () => {
   let opened = 0;
-  unboxing.api = { openGacha: () => opened++ };
+  delete unboxing.api;
   const controls = { tokens: { tools: {} } };
   addGachaButton(controls);
+  unboxing.api = { openGacha: () => opened++ };
   controls.tokens.tools.cbGacha.onChange();
   assert.equal(opened, 1);
 });

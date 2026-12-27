@@ -108,10 +108,15 @@ export function decorateGacha(app, element) {
 /** Gacha button in the token controls, for everyone: a copy of the one Unboxing the Mystery puts in the journal notes controls. */
 export function addGachaButton(controls) {
   const tokens = controls.tokens ?? controls.token;
-  const openGacha = game.modules.get("unboxing-mystery")?.api?.openGacha;
-  if (!tokens?.tools || !openGacha) return;
+  if (!tokens?.tools) return;
   tokens.tools.cbGacha = {
     name: "cbGacha", title: "UNBOXING.Gacha.AppTitle", icon: "fa-solid fa-dice", order: 98,
-    button: true, visible: true, onChange: () => openGacha(),
+    button: true, visible: true,
+    // Looked up on click: the controls are first built before Unboxing publishes its API.
+    onChange: () => {
+      const openGacha = game.modules.get("unboxing-mystery")?.api?.openGacha;
+      if (openGacha) openGacha();
+      else ui.notifications.warn("Card Binder: Unboxing the Mystery's gacha isn't ready yet.");
+    },
   };
 }
