@@ -105,6 +105,28 @@ export function decorateGacha(app, element) {
   root?.querySelectorAll("[data-action='pull-multi']").forEach((b) => b.remove());
 }
 
+/** The size label for a card's inspect window, or null for anything that isn't slotted (vouchers, other items). */
+export function sizeLabel(item) {
+  const cd = cardData(item);
+  if (!cd || cd.kind === "voucher") return null;
+  return cd.tier === "special" ? "The Wheel only" : `Size ${cd.size}`;
+}
+
+/** Add the card's size beside the type and rarity when a card is inspected in Unboxing the Mystery. */
+export function decorateReveal(app, element) {
+  if (app?.constructor?.name !== "ItemRevealApp") return;
+  const label = sizeLabel(app._itemData?.itemObject);
+  const root = element instanceof HTMLElement ? element : element?.[0];
+  const name = root?.querySelector(".reveal-name");
+  if (!label || !name || root.querySelector(".cb-size-chip")) return;
+  let chips = root.querySelector(".reveal-chips");
+  if (!chips) { chips = document.createElement("div"); chips.className = "reveal-chips"; name.after(chips); }
+  const chip = document.createElement("span");
+  chip.className = "reveal-chip cb-size-chip";
+  chip.innerHTML = `<i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>${label}</span>`;
+  chips.append(chip);
+}
+
 /** Gacha button in the token controls, for everyone: a copy of the one Unboxing the Mystery puts in the journal notes controls. */
 export function addGachaButton(controls) {
   const tokens = controls.tokens ?? controls.token;

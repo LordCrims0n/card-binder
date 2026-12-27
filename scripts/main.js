@@ -1,10 +1,10 @@
 import { WHEEL, EXCHANGE_COST, nextTier } from "./rules.js";
 import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards, isSlotted, qtyOf, splitSlotted, guardFromImport, guardHeldCards } from "./data.js";
-import { syncPersistent, useAllowed, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
+import { syncPersistent, collectLoose, useAllowed, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
 import { BinderWindow, rerenderBinder, addBinderButton } from "./binder-window.js";
 import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
 import { exchangeShards, exchangeVouchers, promptExchange, handlePage, pageSlot } from "./upgrades.js";
-import { enforceLimit, enforceDeck, patchGachaWhenReady, decorateGacha, addGachaButton } from "./gacha.js";
+import { enforceLimit, enforceDeck, patchGachaWhenReady, decorateGacha, decorateReveal, addGachaButton } from "./gacha.js";
 import { registerAutomationHooks, listenSocket } from "./automation/engine.js";
 import { ThreatHand, threatActor, ensureThreatActor, onThreatChat, grantThreat, promptThreat, openThreatGacha, playThreat, addThreatButton } from "./threat.js";
 
@@ -56,6 +56,7 @@ async function provisionBinders() {
     if (!isPlayerCharacter(actor)) continue;
     await ensureBinder(actor);
     await guardHeldCards(actor);
+    await collectLoose(actor);
     // Special cards placed across the base slots (v1.1) move into The Wheel; cards in locked slots go back to the Deck.
     const open = [...unlockedSlots(actor), WHEEL];
     const fix = slottedCards(actor).flatMap((c) => {
@@ -121,7 +122,7 @@ async function settleStack(actor, item) {
 function registerHooks() {
   Hooks.on("createActor", (actor) => { if (iAmGM() && isPlayerCharacter(actor)) ensureBinder(actor); });
   Hooks.on("updateActor", (actor, changes) => {
-    if (iAmGM() && "ownership" in changes && isPlayerCharacter(actor)) ensureBinder(actor);
+    if (iAmGM() && "ownership" in changes && isPlayerCharacter(actor)) settle(async () => { await ensureBinder(actor); await collectLoose(actor); });
     rerenderBinder(actor);
   });
 
@@ -165,6 +166,7 @@ function registerHooks() {
 
   Hooks.on("renderActorSheetV2", decorateSheet);
   Hooks.on("renderApplicationV2", decorateGacha);
+  Hooks.on("renderApplicationV2", decorateReveal);
   Hooks.on("getHeaderControlsDocumentSheetV2", (app, controls) => {
     const actor = app.document;
     if (!game.user.isGM || actor?.documentName !== "Actor" || actor.type !== "character") return;

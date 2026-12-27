@@ -27,6 +27,15 @@ export async function toPocket(actor, item) {
   await syncPersistent(item);
 }
 
+/** Move cards a character got before a player owned it into the Deck. Ones that don't fit stay in the inventory. */
+export async function collectLoose(actor) {
+  for (const item of actor.items.filter((i) => isCard(i) && !locationOf(i))) {
+    if (cardData(item).kind !== "voucher" && deckCount(actor) + qtyOf(item) > deckCap(actor)) continue;
+    await item.setFlag(MOD, "loc", { where: "pocket" });
+    await syncPersistent(item);
+  }
+}
+
 /** Pocket → slot. A slotted card is committed: it only leaves by being used or destroyed. */
 export async function slotCard(actor, item, slotIndex) {
   const cd = cardData(item);

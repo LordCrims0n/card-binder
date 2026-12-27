@@ -39,3 +39,13 @@ test("the token controls get a gacha button even when they're built before Unbox
   controls.tokens.tools.cbGacha.onChange();
   assert.equal(opened, 1);
 });
+
+test("inspecting a card shows its size", async () => {
+  const { sizeLabel } = await import("../scripts/gacha.js");
+  const c = (tier, kind = "oneshot") => sizeLabel({ flags: { "card-binder": { card: { tier, kind } } } });
+  assert.deepEqual(["common", "rare", "heroic", "relic", "legendary", "celestial"].map((t) => c(t)), ["Size 1", "Size 2", "Size 3", "Size 4", "Size 6", "Size 10"]);
+  assert.equal(c("special"), "The Wheel only");
+  assert.equal(c("rare", "voucher"), null);
+  assert.equal(sizeLabel({ flags: {} }), null);
+  assert.equal(sizeLabel(undefined), null);
+});

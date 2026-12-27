@@ -249,3 +249,25 @@ test("cards and binders are marked so a D&D Beyond import leaves them alone", as
   await guardHeldCards(a);
   assert.deepEqual(sent, [{ _id: a.items.find((i) => i.name === "Bulwark").id, flags: { ddbimporter: { ignoreItemImport: true } } }]);
 });
+
+test("cards pulled before a player owned the character move into the Deck once one does", async () => {
+  const a = Object.assign(makeActor(), { hasPlayerOwner: false });
+  await a.createEmbeddedDocuments("Item", [card("Pocket Light"), card("Minor Defensive Boost")]); await wait();
+  assert.equal(deckCount(a), 0);
+  game.users.activeGM = game.user;
+  call("updateActor", a, { name: "Test2" }); await wait();
+  assert.equal(deckCount(a), 0); // still no owner
+  a.hasPlayerOwner = true;
+  call("updateActor", a, { ownership: {} }); await wait();
+  assert.equal(deckCount(a), 2);
+  assert.ok(a.items.find((i) => i.flags["card-binder"].binder));
+
+  const full = Object.assign(makeActor(), { hasPlayerOwner: false });
+  await full.createEmbeddedDocuments("Item", Array.from({ length: 12 }, (_, i) => card(`L${i}`))); await wait();
+  full.hasPlayerOwner = true;
+  call("updateActor", full, { ownership: {} }); await wait();
+  game.users.activeGM = null;
+  assert.equal(deckCount(full), 10);
+  assert.equal(full.items.filter((i) => i.flags["card-binder"].card).length, 12); // the extras aren't lost
+  assert.deepEqual(granted, {});
+});
