@@ -87,10 +87,31 @@ export function patchGacha() {
   actions["pull-multi"] = guardedMulti;
 }
 
+/** Unboxing the Mystery publishes its API partway through its own "ready", after ours has run: keep looking until it's there. */
+export async function patchGachaWhenReady({ tries = 240, delay = 250 } = {}) {
+  for (let i = 0; i < tries; i++) {
+    if (game.modules.get("unboxing-mystery")?.api?.GachaApp) { patchGacha(); return true; }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  console.warn("Card Binder | Unboxing the Mystery's gacha never loaded, so its pull limits are off.");
+  return false;
+}
+
 /** Hide the multi-pull button on voucher pools. */
 export function decorateGacha(app, element) {
   const pool = poolOf(app);
   if (app?.constructor?.name !== "GachaApp" || !(voucherTierOf(pool) || isThreatPool(pool))) return;
   const root = element instanceof HTMLElement ? element : element?.[0];
   root?.querySelectorAll("[data-action='pull-multi']").forEach((b) => b.remove());
+}
+
+/** Gacha button in the token controls, for everyone: a copy of the one Unboxing the Mystery puts in the journal notes controls. */
+export function addGachaButton(controls) {
+  const tokens = controls.tokens ?? controls.token;
+  const openGacha = game.modules.get("unboxing-mystery")?.api?.openGacha;
+  if (!tokens?.tools || !openGacha) return;
+  tokens.tools.cbGacha = {
+    name: "cbGacha", title: "UNBOXING.Gacha.AppTitle", icon: "fa-solid fa-dice", order: 98,
+    button: true, visible: true, onChange: () => openGacha(),
+  };
 }

@@ -4,7 +4,7 @@ import { syncPersistent, useAllowed, slotCard, removeCard, useCard, toPocket, ca
 import { BinderWindow, rerenderBinder } from "./binder-window.js";
 import { onChatMessage, grantVouchers, promptVouchers, wallet } from "./vouchers.js";
 import { exchangeShards, exchangeVouchers, promptExchange, handlePage, pageSlot } from "./upgrades.js";
-import { enforceLimit, enforceDeck, patchGacha, decorateGacha } from "./gacha.js";
+import { enforceLimit, enforceDeck, patchGachaWhenReady, decorateGacha, addGachaButton } from "./gacha.js";
 import { registerAutomationHooks, listenSocket } from "./automation/engine.js";
 import { ThreatHand, threatActor, ensureThreatActor, onThreatChat, grantThreat, promptThreat, openThreatGacha, playThreat, addThreatButton } from "./threat.js";
 
@@ -146,6 +146,7 @@ function registerHooks() {
   Hooks.on("deleteItem", (item) => item.parent && rerenderBinder(item.parent));
   for (const h of ["createItem", "updateItem", "deleteItem"]) Hooks.on(h, (item) => { if (item.parent && item.parent === threatActor()) ThreatHand.rerender(); });
   Hooks.on("getSceneControlButtons", addThreatButton);
+  Hooks.on("getSceneControlButtons", addGachaButton);
   Hooks.on("updateCombat", (combat, changes) => {
     if ("round" in changes) combat.combatants.forEach((c) => c.actor && rerenderBinder(c.actor));
   });
@@ -183,7 +184,7 @@ function init() {
 }
 
 async function ready() {
-  patchGacha();
+  patchGachaWhenReady();
   listenSocket();
   await provisionBinders();
   if (iAmGM()) await ensureThreatActor();
