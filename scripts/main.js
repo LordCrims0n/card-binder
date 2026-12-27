@@ -65,7 +65,10 @@ async function provisionBinders() {
       if (loc.span > 1) return [{ _id: c.id, [`flags.${MOD}.loc`]: { where: "slot", slot: WHEEL } }];
       return open.includes(loc.slot) ? [] : [{ _id: c.id, [`flags.${MOD}.loc`]: { where: "pocket" } }];
     });
-    if (fix.length) await actor.updateEmbeddedDocuments("Item", fix);
+    if (fix.length) {
+      await actor.updateEmbeddedDocuments("Item", fix);
+      for (const f of fix) await syncPersistent(actor.items.get(f._id)); // a buff ends when its card goes back to the Deck
+    }
   }
 }
 

@@ -171,7 +171,7 @@ test("trashing a Deck card destroys one copy, gives nothing back, and asks first
   const { trashCard } = await import("../scripts/actions.js");
   let answer = false, asked = 0, during = null;
   foundry.applications.api.DialogV2 = { confirm: async () => { asked++; await during?.(); return answer; } };
-  const a = makeActor(); await fill(a, 3);
+  const a = makeActor([1]); await fill(a, 3);
   const [c0, c1, c2] = a.items.filter(() => true);
   assert.equal(await trashCard(a, c0), false); // "No": nothing happens
   assert.equal(deckCount(a), 3);
@@ -270,4 +270,18 @@ test("cards pulled before a player owned the character move into the Deck once o
   assert.equal(deckCount(full), 10);
   assert.equal(full.items.filter((i) => i.flags["card-binder"].card).length, 12); // the extras aren't lost
   assert.deepEqual(granted, {});
+});
+
+test("a new character has only The Spark; The Coin's page opens The Coin", async () => {
+  const { pageSource } = await import("../scripts/rules.js");
+  const a = makeActor(); await fill(a, 2);
+  const [c0, c1] = a.items.filter(() => true);
+  assert.equal(await slotCard(a, c0, 0), true);
+  assert.equal(await slotCard(a, c1, 1), false);
+  await a.createEmbeddedDocuments("Item", [{ name: "Arcana Page: The Coin", flags: { "card-binder": { page: 1 } } }]); await wait();
+  assert.deepEqual(a.unlocked, [1]);
+  assert.equal(await slotCard(a, c1, 1), true);
+  await a.createEmbeddedDocuments("Item", [{ name: "Arcana Page: The Coin", flags: { "card-binder": { page: 1 } } }]); await wait();
+  assert.deepEqual(funds, { "binder-shard": 1 }); // a second copy becomes a Shard
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map(pageSource), ["Common gacha", "Common gacha", "Uncommon gacha", "Uncommon gacha", "Arcana Pages gacha", "Arcana Pages gacha"]);
 });

@@ -1,4 +1,4 @@
-import { SLOT_SIZES, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL, fittingSlots } from "./rules.js";
+import { SLOT_SIZES, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL, fittingSlots, pageSource } from "./rules.js";
 import { MOD, cardData, locationOf, isPlayerCharacter, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots, wheelCard, deckCount, deckCap, deckFull, qtyOf } from "./data.js";
 import { esc, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
 
@@ -103,9 +103,9 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
         <div class="cb-slot-body">${wheel ? this.cardChip(wheel, { slotted: true, usage, unlocked, wheel }) : `<em>Only a Special card fits here. While one turns The Wheel, the rest of the binder is locked.</em>`}</div>
       </div>`;
     const slots = wheelTile + SLOT_SIZES.map((size, i) => {
-      if (!unlocked.includes(i)) return `<div class="cb-slot cb-locked" style="--cb-w:${width(size)}px" data-tooltip="Unlock with an Arcana Page">
+      if (!unlocked.includes(i)) return `<div class="cb-slot cb-locked" style="--cb-w:${width(size)}px" data-tooltip="Unlock with this slot's Arcana Page, from the ${pageSource(i)}">
         <div class="cb-slot-head"><span>${esc(SLOT_NAMES[i])}</span><span>size ${size}</span></div>
-        <div class="cb-slot-body"><em><i class="fa-solid fa-lock"></i> Unlock with an Arcana Page</em></div></div>`;
+        <div class="cb-slot-body"><em><i class="fa-solid fa-lock"></i> Page: ${pageSource(i)}</em></div></div>`;
       return tile(i, size, SLOT_NAMES[i], slotted.filter((c) => locationOf(c).slot === i));
     }).join("");
     const pocket = pocketCards(actor).map((c) => this.cardChip(c, { slotted: false, usage, unlocked, wheel })).join("");

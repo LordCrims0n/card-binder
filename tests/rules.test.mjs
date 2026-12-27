@@ -59,9 +59,10 @@ import { BASE_SLOTS, WHEEL, SLOT_NAMES_ALL } from "../scripts/rules.js";
 
 test("locked slots", () => {
   const empty = slotUsage([]);
-  const base = [0, 1, 2, 3, 4];
-  assert.deepEqual(BASE_SLOTS, base);
-  assert.deepEqual(fittingSlots(1, empty, base, "common"), [0, 1, 2, 3, 4]);
+  const base = [0];
+  assert.deepEqual(BASE_SLOTS, base); // only The Spark
+  assert.deepEqual(fittingSlots(1, empty, base, "common"), [0]);
+  assert.deepEqual(fittingSlots(1, empty, [...base, 1, 4], "common"), [0, 1, 4]);
   assert.deepEqual(fittingSlots(2, empty, base, "rare"), []);
   assert.deepEqual(fittingSlots(2, empty, [...base, 6], "rare"), [6]);
   assert.equal(fitsSlot(1, 5, empty, base, "common"), false);
@@ -114,9 +115,9 @@ import { deckLimit, deckOverflow } from "../scripts/rules.js";
 
 test("Deck holds 10 cards, plus 1 per unlocked page", () => {
   assert.equal(deckLimit(), 10);
-  assert.equal(deckLimit([0, 1, 2, 3, 4, 5]), 11);
-  assert.equal(deckLimit([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 15);
-  assert.equal(deckLimit([0, 1, 2, 3, 4, 7], 12), 13);
+  assert.equal(deckLimit([0, 1]), 11);
+  assert.equal(deckLimit([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 19);
+  assert.equal(deckLimit([0, 7], 12), 13);
   assert.equal(deckOverflow(9, 1, 10), 0);
   assert.equal(deckOverflow(10, 1, 10), 1);
   assert.equal(deckOverflow(9, 3, 10), 2);

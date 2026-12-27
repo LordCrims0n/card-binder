@@ -6,8 +6,10 @@ export const PRICE = { common: 1, uncommon: 3, rare: 5, epic: 10, heroic: 15, my
 /** One binder page: 10 slots, 26 space. A slot's size is a space budget shared by the cards in it. */
 export const SLOT_SIZES = [1, 1, 1, 1, 1, 2, 2, 3, 4, 10];
 /** Display name of each slot, in the same order as SLOT_SIZES. */
-/** The five size-1 slots every binder starts with; the rest are unlocked with Arcana Pages. */
-export const BASE_SLOTS = [0, 1, 2, 3, 4];
+/** Every binder starts with The Spark; the rest are unlocked with Arcana Pages. */
+export const BASE_SLOTS = [0];
+/** Where each slot's Arcana Page is pulled: the Common and Uncommon card gachas, then the Arcana Pages gacha. */
+export const pageSource = (slot) => (slot <= 2 ? "Common gacha" : slot <= 4 ? "Uncommon gacha" : "Arcana Pages gacha");
 const ALL_SLOTS = SLOT_SIZES.map((_, i) => i);
 export const SLOT_NAMES = ["The Spark", "The Coin", "The Key", "The Thread", "The Ember", "The Lantern", "The Mask", "The Crown", "The Tower", "The Grand Arcanum"];
 /** The Wheel: an extra slot only Special cards fit. While it holds a card, every other slot is locked. */
