@@ -154,7 +154,7 @@ export class ThreatHand extends foundry.applications.api.ApplicationV2 {
         <button type="button" data-act="play"><i class="fa-solid fa-bolt"></i> Play</button></div>`;
     }).join("");
     return `<div class="cb-wallet"><span class="cb-wallet-chip" style="--cb-color:#c0392b"><i class="fa-solid fa-skull"></i> ${threatBalance()} Threat Voucher${threatBalance() === 1 ? "" : "s"}</span>
-        <button type="button" data-act="gacha"><i class="fa-solid fa-dice"></i> Threat Gacha</button>
+        <button type="button" data-act="gacha"><i class="fa-solid fa-dice"></i> Threat Card Pack</button>
         <button type="button" data-act="add"><i class="fa-solid fa-plus"></i> Add vouchers</button></div>
       <div class="cb-threat-list">${rows || `<p class="cb-hint">No threat cards in hand. Players' natural 1s and your natural 20s earn Threat Vouchers.</p>`}</div>`;
   }

@@ -49,3 +49,11 @@ test("inspecting a card shows its size", async () => {
   assert.equal(sizeLabel({ flags: {} }), null);
   assert.equal(sizeLabel(undefined), null);
 });
+
+test("Unboxing's window talks about card packs", async () => {
+  const { renameGachaText } = await import("../scripts/gacha.js");
+  const t = { UNBOXING: { Gacha: { AppTitle: "Gacha", Pull1: "Pull ×1", ManageTitle: "Manage Gacha Pools" } } };
+  renameGachaText(t);
+  assert.deepEqual(t.UNBOXING.Gacha, { AppTitle: "Card Packs", Pull1: "Open Card Pack", ManageTitle: "Manage Gacha Pools" });
+  renameGachaText({}); renameGachaText(undefined); // Unboxing missing: nothing to do
+});

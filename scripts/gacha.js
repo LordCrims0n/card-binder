@@ -42,6 +42,31 @@ export async function enforceDeck(actor, item) {
 
 /* ---------- Unboxing the Mystery's Gacha window ---------- */
 
+/** What players read in Unboxing's window and chat messages: card packs to open, not a gacha to pull. */
+export const PACK_TEXT = {
+  "Gacha.AppTitle": "Card Packs",
+  "Gacha.RevealTitle": "Card Pack",
+  "Gacha.Pull1": "Open Card Pack",
+  "Gacha.CostPerPull": "Cost per pack",
+  "Gacha.NoActorWarn": "Select a token or assign a character to open a card pack.",
+  "Gacha.PullFailed": "The card pack didn't open. Please try again.",
+  "Gacha.NoPoolsAvailable": "No card packs are available.",
+  "Gacha.HistoryTitle": "Card Pack History",
+  "Gacha.HistoryEmpty": "No card packs opened yet.",
+  "Gacha.HistoryClearConfirm": "Delete all card pack history? This cannot be undone.",
+  "Gacha.ChatPulled": "opened a pack: {pool}!",
+  "Spectator.WatchingPull": "{name}'s Card Pack",
+};
+
+/** Swap in that text once translations have loaded. Keys a later Unboxing version drops are left alone. */
+export function renameGachaText(translations = game.i18n?.translations) {
+  for (const [key, text] of Object.entries(PACK_TEXT)) {
+    const [group, name] = key.split(".");
+    const at = translations?.UNBOXING?.[group];
+    if (typeof at?.[name] === "string") at[name] = text;
+  }
+}
+
 const poolOf = (app) => game.settings.get("unboxing-mystery", "gacha-pools")?.[app?._selectedPoolId] ?? null;
 const voucherTierOf = (pool) => /^voucher-(.+)$/.exec(pool?.cost?.currencyId ?? "")?.[1] ?? null;
 const pullingActor = () => canvas?.tokens?.controlled?.[0]?.actor ?? game.user.character ?? null;
@@ -55,15 +80,15 @@ export function patchGacha() {
   const multi = actions["pull-multi"];
   const guardedSingle = function (...args) {
     const pool = poolOf(this);
-    if (isThreatPool(pool) && !game.user.isGM) { ui.notifications.warn("That gacha is for the GM only."); return; }
+    if (isThreatPool(pool) && !game.user.isGM) { ui.notifications.warn("That card pack is for the GM only."); return; }
     const tier = voucherTierOf(pool);
     const actor = pullingActor();
     if (tier && actor && LIMITED_TIERS.includes(tier) && overLimit(heldTiers(actor), tier, limitCap())) {
-      ui.notifications.warn(`${actor.name} already holds a ${cap(tier)} card. Use it first, then pull again.`);
+      ui.notifications.warn(`${actor.name} already holds a ${cap(tier)} card. Use it first, then open another pack.`);
       return;
     }
     if (tier && actor && deckFull(actor)) {
-      ui.notifications.warn(`${actor.name}'s Deck is full (${deckCap(actor)} cards). Slot or use a card first, then pull again.`);
+      ui.notifications.warn(`${actor.name}'s Deck is full (${deckCap(actor)} cards). Slot or use a card first, then open another pack.`);
       return;
     }
     const result = single.apply(this, args);
@@ -71,7 +96,7 @@ export function patchGacha() {
     return result;
   };
   const guardedMulti = function (...args) {
-    if (voucherTierOf(poolOf(this)) || isThreatPool(poolOf(this))) { ui.notifications.warn("Vouchers pull one card at a time."); return; }
+    if (voucherTierOf(poolOf(this)) || isThreatPool(poolOf(this))) { ui.notifications.warn("Vouchers open one card pack at a time."); return; }
     return multi.apply(this, args);
   };
   // Players never see the GM's Threat pool. (Unboxing refuses pulls from pools hidden from its list, so the pool stays listed and is filtered here.)
@@ -141,7 +166,7 @@ export function addGachaButton(controls) {
     onChange: () => {
       const openGacha = game.modules.get("unboxing-mystery")?.api?.openGacha;
       if (openGacha) openGacha();
-      else ui.notifications.warn("Card Binder: Unboxing the Mystery's gacha isn't ready yet.");
+      else ui.notifications.warn("Card Binder: the card packs aren't ready yet. Try again in a moment.");
     },
   };
 }

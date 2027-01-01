@@ -14,7 +14,7 @@ A Card Binder for Prosperity Cards: one page of 10 fixed-size slots (26 space), 
 ## Setup (already done in Ardynn)
 
 - **Prosperity Voucher** is a special currency in Unboxing the Mystery (id `prosperity-voucher`).
-- Nine gacha pools, **Prosperity Cards — Common … Celestial**, each holding only its tier's cards, costing 1 / 3 / 5 / 10 / 15 / 25 / 35 / 45 / 55 vouchers per pull. Empty pools are hidden from the toolbar.
+- Card packs (Unboxing gacha pools), **Prosperity Card Pack - Common … Celestial**, each holding only its tier's cards, costing 1 / 3 / 5 / 10 / 15 / 25 / 35 / 45 / 55 vouchers per pack. Empty pools are hidden from the toolbar.
 - A card is a Prosperity Card when it has `flags.card-binder.card = { tier, kind }` (kind `oneshot` or `persistent`). A Persistent card's buff goes on the card's Effects tab.
 
 ## Rules

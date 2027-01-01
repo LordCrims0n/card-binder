@@ -5,7 +5,7 @@ import { BinderWindow, rerenderBinder, addBinderButton } from "./binder-window.j
 import { onChatMessage, grantVouchers, promptVouchers, showVouchers, wallet } from "./vouchers.js";
 import { onGM, listenRemote } from "./remote.js";
 import { exchangeShards, exchangeVouchers, promptExchange, handlePage, pageSlot } from "./upgrades.js";
-import { enforceLimit, enforceDeck, patchGachaWhenReady, decorateGacha, decorateReveal, addGachaButton } from "./gacha.js";
+import { enforceLimit, enforceDeck, patchGachaWhenReady, decorateGacha, decorateReveal, addGachaButton, renameGachaText } from "./gacha.js";
 import { registerAutomationHooks, listenSocket } from "./automation/engine.js";
 import { ThreatHand, threatActor, ensureThreatActor, onThreatChat, grantThreat, promptThreat, openThreatGacha, playThreat, addThreatButton } from "./threat.js";
 
@@ -218,4 +218,5 @@ async function ready() {
 }
 
 if (globalThis.game?.ready) { init(); ready(); }
-else { Hooks.once("init", init); Hooks.once("ready", ready); }
+else { Hooks.once("i18nInit", () => renameGachaText());
+Hooks.once("init", init); Hooks.once("ready", ready); }
