@@ -218,5 +218,8 @@ async function ready() {
 }
 
 if (globalThis.game?.ready) { init(); ready(); }
-else { Hooks.once("i18nInit", () => renameGachaText());
-Hooks.once("init", init); Hooks.once("ready", ready); }
+else {
+  Hooks.once("init", init);
+  Hooks.once("i18nInit", () => renameGachaText());
+  Hooks.once("ready", ready);
+}
