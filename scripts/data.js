@@ -32,7 +32,8 @@ export function cardData(item) {
   return { tier, kind, size: sizeOf(tier) };
 }
 
-/** { where: "pocket" } or { where: "slot", slot } for a card in the binder; null when it's loose. */
+/** { where: "pocket" } or { where: "slot", slot, parts } for a card in the binder; null when it's loose.
+ *  parts is [{ slot, n }] for a card joined across slots, otherwise null. */
 export function locationOf(item) {
   return item?.flags?.[MOD]?.loc ?? null;
 }
@@ -55,9 +56,12 @@ export function pocketCards(actor) {
   return actor?.items?.filter((i) => isCard(i) && locationOf(i)?.where === "pocket") ?? [];
 }
 
+/** Every slot a slotted card sits in. */
+export const slotsOf = (item) => { const loc = locationOf(item); return loc?.parts?.length ? loc.parts.map((p) => p.slot) : [loc?.slot]; };
+
 /** Space used in each of the 10 slots. */
 export function actorUsage(actor) {
-  return slotUsage(slottedCards(actor).map((i) => ({ slot: locationOf(i).slot, size: cardData(i).size, span: locationOf(i).span })));
+  return slotUsage(slottedCards(actor).map((i) => ({ slot: locationOf(i).slot, size: cardData(i).size, span: locationOf(i).span, parts: locationOf(i).parts })));
 }
 
 /** Slots this actor can use: The Spark plus any unlocked with Arcana Pages. */

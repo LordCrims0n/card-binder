@@ -1,5 +1,5 @@
-import { SLOT_SIZES, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL, fittingSlots, pageSource } from "./rules.js";
-import { MOD, cardData, locationOf, isPlayerCharacter, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots, wheelCard, deckCount, deckCap, deckFull, qtyOf } from "./data.js";
+import { SLOT_SIZES, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL, fittingSlots, joinedSpots, pageSource } from "./rules.js";
+import { MOD, cardData, locationOf, slotsOf, isPlayerCharacter, slottedCards, pocketCards, actorUsage, binderOf, isCard, unlockedSlots, wheelCard, deckCount, deckCap, deckFull, qtyOf } from "./data.js";
 import { esc, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
 
 export const TIER_COLORS = {
@@ -52,12 +52,15 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
 
   get title() { return `Prosperity Card Binder: ${this.actor.name}`; }
 
-  cardChip(item, { slotted, usage, unlocked, wheel }) {
+  cardChip(item, { slotted, usage, unlocked, wheel, slot = null }) {
     const cd = cardData(item);
+    // A joined card shows in every slot it covers, with its share of the size.
+    const parts = slotted ? locationOf(item)?.parts ?? [] : [];
+    const part = parts.length > 1 ? parts.find((p) => p.slot === slot) : null;
     const color = TIER_COLORS[cd.tier] ?? "#d4af37";
     const tip = cd.kind === "voucher"
       ? `${cap(cd.tier)} Voucher card · cash it in for 1 ${cap(cd.tier)} Voucher`
-      : `${cap(cd.tier)} · size ${cd.size} · ${cd.kind === "persistent" ? "Persistent" : "One-shot"}<br>${esc(firstLine(item.system?.description?.value))}`;
+      : `${cap(cd.tier)} · size ${cd.size} · ${cd.kind === "persistent" ? "Persistent" : "One-shot"}<br>${part ? `Joined: ${parts.map((p) => esc(SLOT_NAMES[p.slot])).join(" + ")}<br>` : ""}${esc(firstLine(item.system?.description?.value))}`;
     let controls;
     if (cd.kind === "voucher") {
       controls = `<button type="button" class="cb-cash" data-cb-action="cash" data-tooltip="Add 1 ${cap(cd.tier)} Voucher to your wallet"><i class="fa-solid fa-ticket"></i> Cash in</button>`;
@@ -66,18 +69,19 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
         <a data-cb-action="remove" data-tooltip="Remove (destroys it)"><i class="fa-solid fa-trash"></i></a>`;
     } else {
       const fits = fittingSlots(cd.size, usage, unlocked, cd.tier, !!wheel);
+      const joins = joinedSpots(cd.size, usage, unlocked, cd.tier, !!wheel);
       const special = cd.tier === "special";
-      const anyOpenBigEnough = unlocked.some((i) => SLOT_SIZES[i] >= cd.size);
+      const anyOpenBigEnough = unlocked.some((i) => SLOT_SIZES[i] >= cd.size) || joinedSpots(cd.size, [], unlocked, cd.tier).length > 0;
       const [label, why] = wheel ? ["Wheel turning", `${wheel.name} is in The Wheel: the binder is locked until it's used`]
-        : anyOpenBigEnough ? ["No room", "No unlocked slot has room for it right now"]
-        : ["Locked", "Unlock a bigger slot with an Arcana Page"];
-      controls = fits.length
-        ? `<select data-cb-action="slot" data-tooltip="Slot it"><option value="">Slot…</option>${fits.map((i) => `<option value="${i}">${esc(SLOT_NAMES[i])}${special ? "" : ` (size ${SLOT_SIZES[i]})`}</option>`).join("")}</select>`
+        : anyOpenBigEnough ? ["No room", "No open slot, or open slots side by side, have room for it right now"]
+        : ["Locked", cd.size > 6 ? "Only The Grand Arcanum holds a card this big" : "Unlock more slots with Arcana Pages"];
+      controls = fits.length || joins.length
+        ? `<select data-cb-action="slot" data-tooltip="Slot it"><option value="">Slot…</option>${fits.map((i) => `<option value="${i}">${esc(SLOT_NAMES[i])}${special ? "" : ` (size ${SLOT_SIZES[i]})`}</option>`).join("")}${joins.map((j) => `<option value="${j.id}">${j.slots.map((i) => esc(SLOT_NAMES[i])).join(" + ")}</option>`).join("")}</select>`
         : `<select disabled data-tooltip="${why}"><option>${label}</option></select>`;
       controls += `<a data-cb-action="trash" data-tooltip="Trash (destroys it)"><i class="fa-solid fa-trash"></i></a>`;
     }
-    return `<div class="cb-card" draggable="${!slotted}" data-item-id="${item.id}" style="--cb-color:${color}" data-tooltip="${tip}">
-      <img src="${esc(item.img)}" alt=""><span class="cb-name">${esc(item.name)}${qtyOf(item) > 1 ? ` ×${qtyOf(item)}` : ""}</span><span class="cb-size">${cd.kind === "voucher" ? `<i class="fa-solid fa-ticket"></i>` : cd.size}</span>
+    return `<div class="cb-card${part ? " cb-joined" : ""}" draggable="${!slotted}" data-item-id="${item.id}" style="--cb-color:${color}" data-tooltip="${tip}">
+      <img src="${esc(item.img)}" alt=""><span class="cb-name">${esc(item.name)}${qtyOf(item) > 1 ? ` ×${qtyOf(item)}` : ""}</span><span class="cb-size">${cd.kind === "voucher" ? `<i class="fa-solid fa-ticket"></i>` : part ? `<i class="fa-solid fa-link"></i> ${part.n}/${cd.size}` : cd.size}</span>
       <span class="cb-controls"><a data-cb-action="show" data-tooltip="Show"><i class="fa-solid fa-eye"></i></a>${controls}</span>
     </div>`;
   }
@@ -96,7 +100,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
     const width = (size) => ({ 1: 130, 2: 190, 3: 230, 4: 250, 10: 640 })[size] ?? 130;
     const tile = (i, size, name, cards) => `<div class="cb-slot${wheel ? " cb-wheel-locked" : ""}" data-slot="${i}" style="--cb-w:${width(size)}px"${wheel ? ` data-tooltip="Locked while The Wheel turns"` : ""}>
         <div class="cb-slot-head"><span>${esc(name)}</span><span>${usage[i]} / ${size}</span></div>
-        <div class="cb-slot-body">${cards.map((c) => this.cardChip(c, { slotted: true, usage, unlocked, wheel })).join("") || `<em>${wheel ? `<i class="fa-solid fa-lock"></i> Locked while The Wheel turns` : `Drop a card (size ${size} or less)`}</em>`}</div>
+        <div class="cb-slot-body">${cards.map((c) => this.cardChip(c, { slotted: true, usage, unlocked, wheel, slot: i })).join("") || `<em>${wheel ? `<i class="fa-solid fa-lock"></i> Locked while The Wheel turns` : i < 9 ? `Drop a card (size ${size}, or bigger if joined)` : `Drop a card (size ${size} or less)`}</em>`}</div>
       </div>`;
     const wheelTile = `<div class="cb-slot cb-wheel${wheel ? " cb-wheel-on" : ""}" data-slot="${WHEEL}" style="--cb-w:690px">
         <div class="cb-slot-head"><span><i class="fa-solid fa-dharmachakra"></i> The Wheel</span><span>Special cards only</span></div>
@@ -106,7 +110,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
       if (!unlocked.includes(i)) return `<div class="cb-slot cb-locked" style="--cb-w:${width(size)}px" data-tooltip="Unlock with this slot's Arcana Page, from the ${pageSource(i)}">
         <div class="cb-slot-head"><span>${esc(SLOT_NAMES[i])}</span><span>size ${size}</span></div>
         <div class="cb-slot-body"><em><i class="fa-solid fa-lock"></i> Page: ${pageSource(i)}</em></div></div>`;
-      return tile(i, size, SLOT_NAMES[i], slotted.filter((c) => locationOf(c).slot === i));
+      return tile(i, size, SLOT_NAMES[i], slotted.filter((c) => slotsOf(c).includes(i)));
     }).join("");
     const pocket = pocketCards(actor).map((c) => this.cardChip(c, { slotted: false, usage, unlocked, wheel })).join("");
     const loose = actor.items.filter((i) => isCard(i) && !locationOf(i)).map((c) => `<a class="cb-loose" data-item-id="${c.id}" data-cb-action="pocket">${esc(c.name)}</a>`).join("");
@@ -136,7 +140,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
     root.querySelectorAll("[data-cb-action]").forEach((el) => {
       const action = el.dataset.cbAction;
       if (action === "slot") {
-        el.addEventListener("change", async () => { const it = itemOf(el); if (it && el.value !== "") await slotCard(actor, it, Number(el.value)); });
+        el.addEventListener("change", async () => { const it = itemOf(el); if (it && el.value !== "") await slotCard(actor, it, el.value); });
         return;
       }
       el.addEventListener("click", async (e) => {

@@ -59,3 +59,5 @@
 .cb-count i { color: var(--cb-color); width: 1.2em; text-align: center; }
 .cb-count span { flex: 1; }
 .cb-count.cb-none { opacity: 0.5; }
+.cb-card.cb-joined { border-style: dashed; }
+.cb-card .cb-size .fa-link { font-size: 0.6rem; }

@@ -123,3 +123,24 @@ test("Deck holds 6 cards, plus 1 per unlocked page", () => {
   assert.equal(deckOverflow(9, 3, 10), 2);
   assert.equal(deckOverflow(12, 1, 10), 1); // already over: only the new card is turned away
 });
+
+import { joinedSpots, JOIN_MAX } from "../scripts/rules.js";
+
+test("joined slots", () => {
+  const ids = (size, open, usage = [], ...r) => joinedSpots(size, usage, open, ...r).map((j) => j.id);
+  assert.equal(JOIN_MAX, 6);
+  assert.deepEqual(joinedSpots(2, [], [0, 1]), [{ id: "0+1", slots: [0, 1], parts: [{ slot: 0, n: 1 }, { slot: 1, n: 1 }] }]);
+  assert.deepEqual(ids(2, [0, 2]), []); // The Coin is locked
+  assert.deepEqual(ids(2, [0, 1, 2], [0, 1]), []); // The Coin is full
+  assert.deepEqual(ids(4, [0, 1, 2, 3, 4]), ["0+1+2+3", "1+2+3+4"]);
+  assert.deepEqual(ids(6, [7, 8]), ["7+8"]);
+  assert.deepEqual(ids(6, [8, 9]), []); // The Grand Arcanum never joins
+  assert.deepEqual(ids(10, undefined), []);
+  assert.deepEqual(ids(5, undefined, [], "special"), []);
+  assert.deepEqual(ids(2, undefined, [], "rare", true), []);
+  for (const size of [1, 2, 3, 4, 6]) for (const j of joinedSpots(size, [0, 1, 0, 0, 0, 1, 0, 2, 0])) {
+    assert.equal(j.parts.reduce((a, p) => a + p.n, 0), size);
+    assert.ok(j.parts.every((p) => p.n > 0));
+  }
+  assert.deepEqual(slotUsage([{ slot: 0, size: 2, parts: [{ slot: 0, n: 1 }, { slot: 1, n: 1 }] }]).slice(0, 3), [1, 1, 0]);
+});

@@ -20,10 +20,12 @@ export function sizeOf(tier) {
   return SIZE[String(tier ?? "").toLowerCase()] ?? 1;
 }
 
-/** Space used in each slot, from the slotted cards' { slot, size, span? }. A spanning card fills every slot it covers. */
+/** Space used in each slot, from the slotted cards' { slot, size, span?, parts? }. A spanning card fills every slot it covers;
+ * a joined card takes its share of each slot in parts: [{ slot, n }]. */
 export function slotUsage(cards = []) {
   const used = SLOT_SIZES.map(() => 0);
   for (const c of cards) {
+    if (c?.parts?.length) { for (const { slot, n } of c.parts) if (slot in used) used[slot] += Number(n) || 0; continue; }
     if (!Number.isInteger(c?.slot) || c.slot < 0 || c.slot >= used.length) continue;
     if (Number(c.span) > 1) { for (let i = c.slot; i < Math.min(used.length, c.slot + c.span); i++) used[i] = SLOT_SIZES[i]; }
     else used[c.slot] += Number(c.size) || 0;
@@ -42,6 +44,34 @@ export function fitsSlot(size, slotIndex, usage, unlocked = ALL_SLOTS, tier = ""
 
 export function fittingSlots(size, usage, unlocked = ALL_SLOTS, tier = "", wheelFull = false) {
   return [...ALL_SLOTS, WHEEL].filter((i) => fitsSlot(size, i, usage, unlocked, tier, wheelFull));
+}
+
+/** Joined slots hold cards up to this size. Celestials (10) still need The Grand Arcanum. */
+export const JOIN_MAX = 6;
+/** The slots that can join their neighbours, in page order: The Spark to The Tower. The Grand Arcanum stands alone. */
+const JOINABLE = ALL_SLOTS.slice(0, 9);
+
+/**
+ * Ways to lay a card across open slots that sit next to each other, shortest first:
+ * [{ id: "0+1", slots: [0, 1], parts: [{ slot, n }] }]. A locked or full slot breaks the join,
+ * and a join never includes a slot it doesn't need.
+ */
+export function joinedSpots(size, usage, unlocked = ALL_SLOTS, tier = "", wheelFull = false) {
+  if (tier === "special" || wheelFull || size > JOIN_MAX) return [];
+  const free = (i) => (unlocked.includes(i) ? Math.max(0, SLOT_SIZES[i] - (usage?.[i] ?? 0)) : 0);
+  const out = [];
+  for (let len = 2; len <= JOINABLE.length; len++) {
+    for (let at = 0; at + len <= JOINABLE.length; at++) {
+      const slots = JOINABLE.slice(at, at + len);
+      const room = slots.map(free);
+      const total = room.reduce((a, b) => a + b, 0);
+      if (room.includes(0) || total < size || total - room[0] >= size || total - room.at(-1) >= size) continue;
+      let left = size;
+      const parts = slots.map((slot, i) => { const n = Math.min(room[i], left); left -= n; return { slot, n }; });
+      out.push({ id: slots.join("+"), slots, parts });
+    }
+  }
+  return out;
 }
 
 /**

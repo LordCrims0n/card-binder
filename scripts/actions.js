@@ -1,4 +1,4 @@
-import { fitsSlot, roundCheck, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL } from "./rules.js";
+import { fitsSlot, joinedSpots, roundCheck, SLOT_NAMES_ALL as SLOT_NAMES, WHEEL } from "./rules.js";
 import { automate, contextFor, hasAutomation } from "./automation/engine.js";
 import { askGM } from "./remote.js";
 import { MOD, cardData, locationOf, isCard, actorUsage, unlockedSlots, wheelCard, qtyOf, deckCount, deckCap, splitSlotted } from "./data.js";
@@ -37,23 +37,31 @@ export async function collectLoose(actor) {
   }
 }
 
-/** Pocket → slot. A slotted card is committed: it only leaves by being used or destroyed. */
-export async function slotCard(actor, item, slotIndex) {
+/** Pocket → slot. A slotted card is committed: it only leaves by being used or destroyed.
+ *  spot is a slot number, or joined slots such as "0+1". A card too big for one slot joins its neighbours if it can. */
+export async function slotCard(actor, item, spot) {
   const cd = cardData(item);
   if (!cd) { ui.notifications.warn(`${item.name} isn't a Prosperity Card.`); return false; }
   if (cd.kind === "voucher") { ui.notifications.info(`${item.name} isn't slotted: cash it in from your Deck.`); return false; }
   if (locationOf(item)?.where === "slot") { ui.notifications.warn("That card is already slotted. Moving it would destroy it."); return false; }
   const wheel = wheelCard(actor);
-  if (cd.tier === "special") slotIndex = WHEEL;
-  if (!fitsSlot(cd.size, slotIndex, actorUsage(actor), unlockedSlots(actor), cd.tier, !!wheel)) {
+  const slotIndex = cd.tier === "special" ? WHEEL : Number(String(spot).split("+")[0]);
+  const wantsJoin = cd.tier !== "special" && String(spot).includes("+");
+  const usage = actorUsage(actor), unlocked = unlockedSlots(actor);
+  let join = null;
+  if (wantsJoin || !fitsSlot(cd.size, slotIndex, usage, unlocked, cd.tier, !!wheel)) {
+    const joins = joinedSpots(cd.size, usage, unlocked, cd.tier, !!wheel);
+    join = wantsJoin ? joins.find((j) => j.id === spot) : joins.find((j) => j.slots.includes(slotIndex));
+  }
+  if (!join && (wantsJoin || !fitsSlot(cd.size, slotIndex, usage, unlocked, cd.tier, !!wheel))) {
     ui.notifications.warn(wheel ? `${wheel.name} is in The Wheel: the rest of the binder is locked until it's used.`
-      : `${item.name} (size ${cd.size}) doesn't fit in ${SLOT_NAMES[slotIndex] ?? `slot ${slotIndex + 1}`}.`);
+      : `${item.name} (size ${cd.size}) doesn't fit in ${SLOT_NAMES[slotIndex] ?? `slot ${slotIndex + 1}`}, even joined with the slots next to it.`);
     return false;
   }
-  await item.setFlag(MOD, "loc", { where: "slot", slot: slotIndex });
+  await item.setFlag(MOD, "loc", { where: "slot", slot: join ? join.slots[0] : slotIndex, parts: join?.parts ?? null });
   await splitSlotted(item);
   await syncPersistent(item);
-  await chat(actor, `<p><i class="fa-solid fa-layer-group"></i> <strong>${esc(actor.name)}</strong> slots <strong>${esc(item.name)}</strong> into their Prosperity Card Binder.</p>${
+  await chat(actor, `<p><i class="fa-solid fa-layer-group"></i> <strong>${esc(actor.name)}</strong> slots <strong>${esc(item.name)}</strong> into their Prosperity Card Binder${join ? `, across <strong>${join.slots.map((i) => esc(SLOT_NAMES[i])).join(" + ")}</strong>` : ""}.</p>${
     cd.kind === "persistent" ? `<p class="cb-hint">Persistent: its buff is active while it stays slotted.</p>` : ""}${
     slotIndex === WHEEL ? `<p class="cb-hint">It turns The Wheel: the rest of the binder is locked until it's used.</p>` : ""}`);
   return true;

@@ -63,7 +63,7 @@ async function provisionBinders() {
     const fix = slottedCards(actor).flatMap((c) => {
       const loc = locationOf(c);
       if (loc.span > 1) return [{ _id: c.id, [`flags.${MOD}.loc`]: { where: "slot", slot: WHEEL } }];
-      return open.includes(loc.slot) ? [] : [{ _id: c.id, [`flags.${MOD}.loc`]: { where: "pocket" } }];
+      return (loc.parts?.length ? loc.parts.every((p) => open.includes(p.slot)) : open.includes(loc.slot)) ? [] : [{ _id: c.id, [`flags.${MOD}.loc`]: { where: "pocket" } }];
     });
     if (fix.length) {
       await actor.updateEmbeddedDocuments("Item", fix);

@@ -296,3 +296,20 @@ test("by default the Deck holds 6 with only The Spark, 7 after a page", async ()
   assert.equal(deckCap(makeActor([1])), 7);
   settings.deckCap = 10;
 });
+
+test("a big card joins open neighbours, and frees them all when it goes", async () => {
+  const a = makeActor([1, 2]);
+  await a.createEmbeddedDocuments("Item", [card("Big", "rare"), card("Small"), card("Second", "rare"), card("Top", "celestial")]); await wait();
+  const [big, small, second, top] = ["Big", "Small", "Second", "Top"].map((n) => a.items.find((i) => i.name === n));
+  const loc = (i) => i.flags["card-binder"].loc;
+  assert.equal(await slotCard(a, big, "0+1"), true);
+  assert.deepEqual(loc(big).parts, [{ slot: 0, n: 1 }, { slot: 1, n: 1 }]);
+  assert.equal(await slotCard(a, small, 1), false); // full
+  assert.equal(await slotCard(a, second, "1+2"), false); // a stale menu choice can't overfill
+  assert.equal(await slotCard(a, top, 2), false);
+  await big.delete();
+  assert.equal(await slotCard(a, second, 2), true); // dropped on a slot that's too small alone
+  assert.deepEqual(loc(second).parts.map((p) => p.slot), [1, 2]);
+  assert.equal(await slotCard(a, small, 0), true);
+  assert.equal(loc(small).parts, null);
+});
