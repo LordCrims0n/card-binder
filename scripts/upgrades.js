@@ -19,19 +19,23 @@ export function balances(actor) {
   return { shards: balance(actor, SHARD) };
 }
 
-/** Swap Common Vouchers for Binder Shards at the world's rate. Nothing changes if the vouchers don't cover it. */
+/** Binder Shards are bought with Heroic Vouchers, the top of the exchange ladder. */
+const SHARD_TIER = "heroic";
+const shardCost = () => Math.max(1, Math.floor(Number(game.settings.get(MOD, "shardCost"))) || 1);
+
+/** Swap Heroic Vouchers for Binder Shards at the world's rate. Nothing changes if the vouchers don't cover it. */
 export async function exchangeShards(actor, n) {
   const api = lib();
-  const rate = Number(game.settings.get(MOD, "shardRate")) || 3;
+  const rate = shardCost();
   n = Math.floor(Number(n));
-  if (!api?.getCurrency?.(SHARD) || !api.getCurrency(voucherId("common"))) { ui.notifications.warn("Binder Shards aren't set up yet. Ask the GM."); return false; }
+  if (!api?.getCurrency?.(SHARD) || !api.getCurrency(voucherId(SHARD_TIER))) { ui.notifications.warn("Binder Shards aren't set up yet. Ask the GM."); return false; }
   if (!(n > 0)) return false;
   const cost = n * rate;
-  const have = voucherBalance(actor, "common");
-  if (have < cost) { ui.notifications.warn(`${n} Shard${n === 1 ? "" : "s"} costs ${cost} Common Vouchers; ${actor.name} has ${have}.`); return false; }
+  const have = voucherBalance(actor, SHARD_TIER);
+  if (have < cost) { ui.notifications.warn(`${n} Shard${n === 1 ? "" : "s"} cost${n === 1 ? "s" : ""} ${cost} ${tierLabel(SHARD_TIER)}${cost === 1 ? "" : "s"}; ${actor.name} has ${have}.`); return false; }
   if (!game.user.isGM) return askGM("shards", actor, { n });
-  if (!await swapBalance(actor, voucherId("common"), cost, SHARD, n, "Exchange for Binder Shards")) return failed();
-  await chat(actor, `<p><i class="fa-solid fa-gem"></i> <strong>${esc(actor.name)}</strong> trades ${cost} Common Vouchers for <strong>${n} Binder Shard${n === 1 ? "" : "s"}</strong>.</p>`);
+  if (!await swapBalance(actor, voucherId(SHARD_TIER), cost, SHARD, n, "Exchange for Binder Shards")) return failed();
+  await chat(actor, `<p><i class="fa-solid fa-gem"></i> <strong>${esc(actor.name)}</strong> trades ${cost} ${tierLabel(SHARD_TIER)}${cost === 1 ? "" : "s"} for <strong>${n} Binder Shard${n === 1 ? "" : "s"}</strong>.</p>`);
   return true;
 }
 
@@ -56,15 +60,15 @@ export async function exchangeVouchers(actor, tier, n) {
 }
 
 export async function promptExchange(actor) {
-  const rate = Number(game.settings.get(MOD, "shardRate")) || 3;
+  const rate = shardCost();
   const row = (value, cost, from, to) => {
     const have = voucherBalance(actor, from);
     return `<option value="${value}"${have < cost ? " disabled" : ""}>${cost} ${tierLabel(from)}${cost === 1 ? "" : "s"} → 1 ${to} (you have ${have})</option>`;
   };
-  const options = Object.keys(EXCHANGE_COST).map((t) => row(t, exchangeCost(t), t, tierLabel(nextTier(t)))).join("") + row("shard", rate, "common", "Binder Shard");
+  const options = Object.keys(EXCHANGE_COST).map((t) => row(t, exchangeCost(t), t, tierLabel(nextTier(t)))).join("") + row("shard", rate, SHARD_TIER, "Binder Shard");
   const res = await foundry.applications.api.DialogV2.prompt({
     window: { title: `Exchange vouchers: ${actor.name}`, icon: "fa-solid fa-right-left" },
-    content: `<p>Trade vouchers up a tier, as far as Heroic, or for Binder Shards. Shards buy pulls from the <strong>Arcana Pages</strong> pack, which unlock binder slots and add 1 card of Deck space each. You have <strong>${balance(actor, SHARD)}</strong> Shards.</p>
+    content: `<p>Trade vouchers up a tier, as far as Heroic, or for Binder Shards. Shards open <strong>Arcana Pages</strong> packs, which unlock binder slots and add 1 card of Deck space each. You have <strong>${balance(actor, SHARD)}</strong> Shards.</p>
       <div class="form-group"><label>Trade</label><select name="trade">${options}</select></div>
       <div class="form-group"><label>How many to buy</label><input type="number" name="n" value="1" min="1" step="1" autofocus></div>`,
     ok: { label: "Exchange", callback: (_e, button) => ({ trade: button.form.elements.trade.value, n: Number(button.form.elements.n.value) }) },

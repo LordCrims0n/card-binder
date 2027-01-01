@@ -20,9 +20,9 @@ function registerSettings() {
     name: "Natural 20s pay a voucher", hint: "Every natural 20 a player character rolls (kept die only) pays 1 voucher of a random tier (Common 50%, Uncommon 20%, Rare 10%, Special 10%, Epic 5%, Heroic 2.5%, Mythic 1.2%, Relic 0.7%, Legendary 0.4%, Celestial 0.2%).",
     scope: "world", config: true, type: Boolean, default: true,
   });
-  game.settings.register(MOD, "shardRate", {
-    name: "Common Vouchers per Binder Shard", hint: "How many Common Vouchers one Binder Shard costs in the binder's Exchange.",
-    scope: "world", config: true, type: Number, default: 3,
+  game.settings.register(MOD, "shardCost", {
+    name: "Heroic Vouchers per Binder Shard", hint: "How many Heroic Vouchers one Binder Shard costs in the binder's Exchange.",
+    scope: "world", config: true, type: Number, default: 1,
   });
   const named = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   for (const [tier, cost] of Object.entries(EXCHANGE_COST)) {

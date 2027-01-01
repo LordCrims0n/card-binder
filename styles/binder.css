@@ -61,3 +61,7 @@
 .cb-count.cb-none { opacity: 0.5; }
 .cb-card.cb-joined { border-style: dashed; }
 .cb-card .cb-size .fa-link { font-size: 0.6rem; }
+/* In a narrow slot the badge and buttons drop under the name instead of squeezing it out. */
+.cb-slot .cb-card { flex-wrap: wrap; }
+.cb-slot .cb-card .cb-name { flex-basis: 80px; }
+.cb-slot .cb-card .cb-controls { margin-left: auto; }

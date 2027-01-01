@@ -161,12 +161,17 @@ test("vouchers trade up one tier at a rising price, stopping at Heroic", async (
   assert.equal(await exchangeVouchers(a, "common", 1), true); // prices are settings
   settings["exchange-common"] = 2;
 
-  let html; funds = { "voucher-common": 3 };
+  let html; funds = { "voucher-common": 99 };
+  foundry.applications.api.DialogV2 = { prompt: async (o) => { html = o.content; return { trade: "shard", n: 1 }; } };
+  await promptExchange(a);
+  assert.match(html, /value="shard" disabled>1 Heroic Voucher → 1 Binder Shard \(you have 0\)/);
+  assert.deepEqual(funds, { "voucher-common": 99 }); // Common Vouchers no longer buy Shards
+  funds = { "voucher-common": 3, "voucher-heroic": 1 };
   foundry.applications.api.DialogV2 = { prompt: async (o) => { html = o.content; return { trade: "shard", n: 1 }; } };
   await promptExchange(a);
   assert.match(html, /value="common">2 Common Vouchers → 1 Uncommon Voucher \(you have 3\)/);
   assert.match(html, /value="epic" disabled>8 Epic Vouchers → 1 Heroic Voucher/);
-  assert.deepEqual(funds, { "voucher-common": 0, "binder-shard": 1 }); // Shards still work
+  assert.deepEqual(funds, { "voucher-common": 3, "voucher-heroic": 0, "binder-shard": 1 }); // 1 Heroic buys 1 Shard
 });
 
 test("trashing a Deck card destroys one copy, gives nothing back, and asks first", async () => {
