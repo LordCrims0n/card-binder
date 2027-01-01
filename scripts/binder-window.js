@@ -46,7 +46,7 @@ export class BinderWindow extends foundry.applications.api.ApplicationV2 {
   walletHTML() {
     const w = globalThis.CardBinder?.wallet?.(this.actor) ?? {};
     const chips = Object.entries(w).filter(([, n]) => n > 0)
-      .map(([t, n]) => `<span class="cb-wallet-chip" style="--cb-color:${TIER_COLORS[t] ?? "#d4af37"}" data-tooltip="${cap(t)} Vouchers: 1 pull each from the ${cap(t)} gacha"><i class="fa-solid fa-ticket"></i> ${n} ${cap(t)}</span>`).join("");
+      .map(([t, n]) => `<span class="cb-wallet-chip" style="--cb-color:${TIER_COLORS[t] ?? "#d4af37"}" data-tooltip="${cap(t)} Vouchers: 1 pull each from the ${cap(t)} pack"><i class="fa-solid fa-ticket"></i> ${n} ${cap(t)}</span>`).join("");
     return `<div class="cb-wallet">${chips || `<span class="cb-hint">No vouchers yet: roll a natural 20!</span>`}</div>`;
   }
 

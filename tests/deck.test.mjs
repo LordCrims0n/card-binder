@@ -285,7 +285,7 @@ test("a new character has only The Spark; The Coin's page opens The Coin", async
   assert.equal(await slotCard(a, c1, 1), true);
   await a.createEmbeddedDocuments("Item", [{ name: "Arcana Page: The Coin", flags: { "card-binder": { page: 1 } } }]); await wait();
   assert.deepEqual(funds, { "binder-shard": 1 }); // a second copy becomes a Shard
-  assert.deepEqual([1, 2, 3, 4, 5, 9].map(pageSource), ["Common gacha", "Common gacha", "Uncommon gacha", "Uncommon gacha", "Arcana Pages gacha", "Arcana Pages gacha"]);
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map(pageSource), ["Common pack", "Common pack", "Uncommon pack", "Uncommon pack", "Arcana Pages pack", "Arcana Pages pack"]);
 });
 
 test("by default the Deck holds 6 with only The Spark, 7 after a page", async () => {

@@ -64,7 +64,7 @@ export async function promptExchange(actor) {
   const options = Object.keys(EXCHANGE_COST).map((t) => row(t, exchangeCost(t), t, tierLabel(nextTier(t)))).join("") + row("shard", rate, "common", "Binder Shard");
   const res = await foundry.applications.api.DialogV2.prompt({
     window: { title: `Exchange vouchers: ${actor.name}`, icon: "fa-solid fa-right-left" },
-    content: `<p>Trade vouchers up a tier, as far as Heroic, or for Binder Shards. Shards buy pulls from the <strong>Arcana Pages</strong> gacha, which unlock binder slots and add 1 card of Deck space each. You have <strong>${balance(actor, SHARD)}</strong> Shards.</p>
+    content: `<p>Trade vouchers up a tier, as far as Heroic, or for Binder Shards. Shards buy pulls from the <strong>Arcana Pages</strong> pack, which unlock binder slots and add 1 card of Deck space each. You have <strong>${balance(actor, SHARD)}</strong> Shards.</p>
       <div class="form-group"><label>Trade</label><select name="trade">${options}</select></div>
       <div class="form-group"><label>How many to buy</label><input type="number" name="n" value="1" min="1" step="1" autofocus></div>`,
     ok: { label: "Exchange", callback: (_e, button) => ({ trade: button.form.elements.trade.value, n: Number(button.form.elements.n.value) }) },
