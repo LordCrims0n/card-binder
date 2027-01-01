@@ -32,7 +32,7 @@ export function wallet(actor) {
 }
 
 let warned = false;
-export async function grantVouchers(actor, n, reason, tier = "common") {
+export async function grantVouchers(actor, n, reason, tier = "common", { quiet = false } = {}) {
   const api = lib();
   if (!api?.getCurrency?.(voucherId(tier))) {
     if (!warned && game.user.isGM) ui.notifications.warn(`Card Binder: the "${tierLabel(tier)}" currency isn't set up in Unboxing the Mystery.`);
@@ -40,6 +40,7 @@ export async function grantVouchers(actor, n, reason, tier = "common") {
     return false;
   }
   if (!await changeBalance(actor, voucherId(tier), n, reason ?? tierLabel(tier))) return false;
+  if (quiet) return true;
   const after = voucherBalance(actor, tier);
   await chat(actor, `<p class="cb-voucher"><i class="fa-solid fa-ticket" style="color:${TIER_COLORS[tier]}"></i> <strong>${esc(actor.name)}</strong> earns <strong style="color:${TIER_COLORS[tier]}">${n} ${esc(tierLabel(tier))}${n === 1 ? "" : "s"}</strong>${reason ? ` for ${esc(reason)}` : ""}! <span class="cb-hint">(now ${after})</span></p>`);
   return true;
@@ -64,6 +65,52 @@ export async function promptVouchers(actor) {
     rejectClose: false,
   });
   if (res?.n > 0) await grantVouchers(actor, Math.floor(res.n), "from the GM", res.tier);
+}
+
+/** GM: give `n` vouchers to each of these characters, with one chat message for all of them. Returns the names that got them. */
+export async function grantMany(actors, n, tier, reason = "") {
+  n = Math.floor(Number(n));
+  if (!game.user.isGM || !(n > 0) || !VOUCHER_TIERS.includes(tier)) return [];
+  const got = [], missed = [];
+  for (const actor of actors) (await grantVouchers(actor, n, reason || "from the GM", tier, { quiet: true }) ? got : missed).push(actor.name);
+  if (missed.length) ui.notifications.error(`No vouchers given to ${missed.join(", ")}. Try those characters again.`);
+  if (got.length) {
+    await ChatMessage.create({ content: `<div class="cb-chat"><p class="cb-voucher"><i class="fa-solid fa-ticket" style="color:${TIER_COLORS[tier]}"></i> Everyone below earns <strong style="color:${TIER_COLORS[tier]}">${n} ${esc(tierLabel(tier))}${n === 1 ? "" : "s"}</strong>${reason ? ` for ${esc(reason)}` : ""}!</p><p class="cb-hint">${got.map(esc).join(", ")}</p></div>` });
+  }
+  return got;
+}
+
+/** GM: pick a voucher, an amount and the characters. Everyone is ticked, except those left out last time. */
+export async function promptMassVouchers() {
+  if (!game.user.isGM) return;
+  const all = game.actors.filter(isPlayerCharacter).sort((a, b) => a.name.localeCompare(b.name));
+  if (!all.length) { ui.notifications.warn("There are no player characters to give vouchers to."); return; }
+  const skip = new Set(game.settings.get(MOD, "massSkip") ?? []);
+  const options = VOUCHER_TIERS.map((t) => `<option value="${t}">${tierLabel(t)}</option>`).join("");
+  const res = await foundry.applications.api.DialogV2.prompt({
+    window: { title: "Give vouchers to players", icon: "fa-solid fa-gifts" },
+    position: { width: 420 },
+    content: `<div class="form-group"><label>Voucher</label><select name="tier">${options}</select></div>
+      <div class="form-group"><label>How many each?</label><input type="number" name="n" value="1" min="1" step="1"></div>
+      <div class="form-group"><label>Reason (optional)</label><input type="text" name="reason" placeholder="defeating the dragon"></div>
+      <fieldset class="cb-who"><legend>Who gets them</legend>${all.map((a) => `<label><input type="checkbox" name="who" value="${a.id}"${skip.has(a.id) ? "" : " checked"}> ${esc(a.name)}</label>`).join("")}</fieldset>`,
+    ok: { label: "Give", callback: (_e, button) => { const f = button.form; return { tier: f.elements.tier.value, n: Number(f.elements.n.value), reason: f.elements.reason.value.trim(), who: [...f.querySelectorAll("input[name='who']:checked")].map((i) => i.value) }; } },
+    rejectClose: false,
+  });
+  if (!(res?.n >= 1)) return;
+  if (!res.who.length) { ui.notifications.warn("Nobody was ticked, so no vouchers were given."); return; }
+  await game.settings.set(MOD, "massSkip", all.filter((a) => !res.who.includes(a.id)).map((a) => a.id));
+  return grantMany(all.filter((a) => res.who.includes(a.id)), res.n, res.tier, res.reason);
+}
+
+/** GM button in the token controls, above the binder. */
+export function addMassVoucherButton(controls) {
+  const tokens = controls.tokens ?? controls.token;
+  if (!game.user.isGM || !tokens?.tools) return;
+  tokens.tools.cbMassVouchers = {
+    name: "cbMassVouchers", title: "Give vouchers to players", icon: "fa-solid fa-gifts", order: 96,
+    button: true, visible: true, onChange: () => promptMassVouchers(),
+  };
 }
 
 /** Every voucher tier and how many the character has, zeros included. */

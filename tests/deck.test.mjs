@@ -289,7 +289,12 @@ test("a new character has only The Spark; The Coin's page opens The Coin", async
   assert.deepEqual(a.unlocked, [1]);
   assert.equal(await slotCard(a, c1, 1), true);
   await a.createEmbeddedDocuments("Item", [{ name: "Arcana Page: The Coin", flags: { "card-binder": { page: 1 } } }]); await wait();
-  assert.deepEqual(funds, { "binder-shard": 1 }); // a second copy becomes a Shard
+  assert.deepEqual(funds, { "voucher-common": 1 }); // a second copy gives back what its pack costs
+  for (const [page, back] of [[3, "voucher-uncommon"], [5, "binder-shard"]]) {
+    funds = {}; const b = makeActor([page]);
+    await b.createEmbeddedDocuments("Item", [{ name: "Arcana Page", flags: { "card-binder": { page } } }]); await wait();
+    assert.deepEqual(funds, { [back]: 1 });
+  }
   assert.deepEqual([1, 2, 3, 4, 5, 9].map(pageSource), ["Common pack", "Common pack", "Uncommon pack", "Uncommon pack", "Arcana Pages pack", "Arcana Pages pack"]);
 });
 
@@ -317,4 +322,27 @@ test("a big card joins open neighbours, and frees them all when it goes", async 
   assert.deepEqual(loc(second).parts.map((p) => p.slot), [1, 2]);
   assert.equal(await slotCard(a, small, 0), true);
   assert.equal(loc(small).parts, null);
+});
+
+test("the GM gives vouchers to everyone ticked, with one message", async () => {
+  const { promptMassVouchers, grantMany } = await import("../scripts/vouchers.js");
+  const who = ["Babs", "Benny", "Tester"].map((name, i) => Object.assign(makeActor(), { id: `m${i}`, name }));
+  const old = { actors: game.actors, set: game.settings.set, create: ChatMessage.create, mod: currency.modifyBalance };
+  const paid = [], chats = []; let html, answer;
+  game.actors = [...who, { name: "Goblin", documentName: "Actor", type: "npc" }];
+  game.settings.set = async (_m, k, v) => { settings[k] = v; };
+  ChatMessage.create = async (m) => { chats.push(m.content); };
+  currency.modifyBalance = async (id, cur, n) => { if (id === "m9") return { success: false }; paid.push([id, cur, n]); };
+  foundry.applications.api.DialogV2 = { prompt: async (o) => { html = o.content; return answer; } };
+  answer = { tier: "rare", n: 2, reason: "the <dragon>", who: ["m0", "m1"] };
+  await promptMassVouchers();
+  assert.equal((html.match(/ checked/g) ?? []).length, 3); assert.doesNotMatch(html, /Goblin/);
+  assert.deepEqual(paid, [["m0", "voucher-rare", 2], ["m1", "voucher-rare", 2]]);
+  assert.equal(chats.length, 1); assert.match(chats[0], /2 Rare Vouchers.*the &lt;dragon&gt;/); assert.match(chats[0], /Babs, Benny/);
+  answer = null; await promptMassVouchers(); // closed: nothing given, and Tester stays unticked
+  assert.equal((html.match(/ checked/g) ?? []).length, 2); assert.equal(paid.length, 2);
+  answer = { tier: "rare", n: 1, reason: "", who: [] }; await promptMassVouchers(); assert.equal(paid.length, 2);
+  assert.deepEqual(await grantMany([who[0], Object.assign(makeActor(), { id: "m9", name: "Broken" })], 1, "common"), ["Babs"]);
+  game.user.isGM = false; assert.deepEqual(await grantMany(who, 1, "common"), []); game.user.isGM = true;
+  game.actors = old.actors; game.settings.set = old.set; ChatMessage.create = old.create; currency.modifyBalance = old.mod;
 });

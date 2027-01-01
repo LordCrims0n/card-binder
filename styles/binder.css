@@ -65,3 +65,5 @@
 .cb-slot .cb-card { flex-wrap: wrap; }
 .cb-slot .cb-card .cb-name { flex-basis: 80px; }
 .cb-slot .cb-card .cb-controls { margin-left: auto; }
+.cb-who { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+.cb-who label { display: flex; align-items: center; gap: 4px; }

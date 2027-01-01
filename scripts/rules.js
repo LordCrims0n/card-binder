@@ -10,6 +10,8 @@ export const SLOT_SIZES = [1, 1, 1, 1, 1, 2, 2, 3, 4, 10];
 export const BASE_SLOTS = [0];
 /** Where each slot's Arcana Page is pulled: the Common and Uncommon card gachas, then the Arcana Pages gacha. */
 export const pageSource = (slot) => (slot <= 2 ? "Common pack" : slot <= 4 ? "Uncommon pack" : "Arcana Pages pack");
+/** What a duplicate page turns back into: a voucher for the pack it came from, or a Binder Shard (null) for the Arcana Pages pack. */
+export const pageRefund = (slot) => (slot <= 2 ? "common" : slot <= 4 ? "uncommon" : null);
 const ALL_SLOTS = SLOT_SIZES.map((_, i) => i);
 export const SLOT_NAMES = ["The Spark", "The Coin", "The Key", "The Thread", "The Ember", "The Lantern", "The Mask", "The Crown", "The Tower", "The Grand Arcanum"];
 /** The Wheel: an extra slot only Special cards fit. While it holds a card, every other slot is locked. */

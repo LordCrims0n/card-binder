@@ -1,4 +1,4 @@
-import { SLOT_NAMES, EXCHANGE_COST, canExchange, nextTier } from "./rules.js";
+import { SLOT_NAMES, EXCHANGE_COST, canExchange, nextTier, pageRefund } from "./rules.js";
 import { MOD, unlockedSlots, deckCap } from "./data.js";
 import { esc, chat } from "./actions.js";
 import { voucherId, voucherBalance, tierLabel, changeBalance, swapBalance } from "./vouchers.js";
@@ -79,7 +79,7 @@ export async function promptExchange(actor) {
   else await exchangeVouchers(actor, res.trade, res.n);
 }
 
-/** An Arcana Page on a character unlocks its slot (or refunds a Shard if already open), then it's used up. */
+/** An Arcana Page on a character unlocks its slot (or refunds what its pack costs if already open), then it's used up. */
 export async function handlePage(item) {
   const actor = item.parent;
   const slot = pageSlot(item);
@@ -87,8 +87,9 @@ export async function handlePage(item) {
   const open = unlockedSlots(actor);
   if (open.includes(slot)) {
     if (!game.user.isGM) return askGM("page", actor, { itemId: item.id });
-    if (!await changeBalance(actor, SHARD, 1, "Duplicate Arcana Page")) return false;
-    await chat(actor, `<p><i class="fa-solid fa-book-open"></i> <strong>${esc(actor.name)}</strong> already has <strong>${esc(SLOT_NAMES[slot])}</strong>. The page dissolves back into <strong>1 Binder Shard</strong>.</p>`);
+    const tier = pageRefund(slot);
+    if (!await changeBalance(actor, tier ? voucherId(tier) : SHARD, 1, "Duplicate Arcana Page")) return false;
+    await chat(actor, `<p><i class="fa-solid fa-book-open"></i> <strong>${esc(actor.name)}</strong> already has <strong>${esc(SLOT_NAMES[slot])}</strong>. The page dissolves back into <strong>1 ${tier ? tierLabel(tier) : "Binder Shard"}</strong>.</p>`);
   } else {
     const extra = [...new Set([...(actor.getFlag(MOD, "unlocked") ?? []), slot])];
     await actor.setFlag(MOD, "unlocked", extra);

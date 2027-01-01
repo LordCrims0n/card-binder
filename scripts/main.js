@@ -2,7 +2,7 @@ import { WHEEL, EXCHANGE_COST, DECK_BASE, nextTier } from "./rules.js";
 import { MOD, ensureBinder, isPlayerCharacter, isCard, locationOf, unlockedSlots, slottedCards, isSlotted, qtyOf, splitSlotted, guardFromImport, guardHeldCards } from "./data.js";
 import { syncPersistent, collectLoose, useAllowed, slotCard, removeCard, trashCard, useCard, toPocket, cashIn } from "./actions.js";
 import { BinderWindow, rerenderBinder, addBinderButton } from "./binder-window.js";
-import { onChatMessage, grantVouchers, promptVouchers, showVouchers, wallet } from "./vouchers.js";
+import { onChatMessage, grantVouchers, promptVouchers, promptMassVouchers, grantMany, addMassVoucherButton, showVouchers, wallet } from "./vouchers.js";
 import { onGM, listenRemote } from "./remote.js";
 import { exchangeShards, exchangeVouchers, promptExchange, handlePage, pageSlot } from "./upgrades.js";
 import { enforceLimit, enforceDeck, patchGachaWhenReady, decorateGacha, decorateReveal, addGachaButton, renameGachaText } from "./gacha.js";
@@ -20,6 +20,7 @@ function registerSettings() {
     name: "Natural 20s pay a voucher", hint: "Every natural 20 a player character rolls (kept die only) pays 1 voucher of a random tier (Common 50%, Uncommon 20%, Rare 10%, Special 10%, Epic 5%, Heroic 2.5%, Mythic 1.2%, Relic 0.7%, Legendary 0.4%, Celestial 0.2%).",
     scope: "world", config: true, type: Boolean, default: true,
   });
+  game.settings.register(MOD, "massSkip", { scope: "world", config: false, type: Array, default: [] });
   game.settings.register(MOD, "shardCost", {
     name: "Heroic Vouchers per Binder Shard", hint: "How many Heroic Vouchers one Binder Shard costs in the binder's Exchange.",
     scope: "world", config: true, type: Number, default: 1,
@@ -153,6 +154,7 @@ function registerHooks() {
   });
   Hooks.on("deleteItem", (item) => item.parent && rerenderBinder(item.parent));
   for (const h of ["createItem", "updateItem", "deleteItem"]) Hooks.on(h, (item) => { if (item.parent && item.parent === threatActor()) ThreatHand.rerender(); });
+  Hooks.on("getSceneControlButtons", addMassVoucherButton);
   Hooks.on("getSceneControlButtons", addThreatButton);
   Hooks.on("getSceneControlButtons", addBinderButton);
   Hooks.on("getSceneControlButtons", addGachaButton);
@@ -202,7 +204,7 @@ function init() {
   registerSettings();
   registerHooks();
   registerJobs();
-  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, trashCard, useCard, toPocket, grantVouchers, promptVouchers, showVouchers, wallet, exchangeShards, exchangeVouchers, promptExchange, cashIn,
+  const api = { MOD, BinderWindow, open: (a) => BinderWindow.open(a), ensureBinder, slotCard, removeCard, trashCard, useCard, toPocket, grantVouchers, promptVouchers, promptMassVouchers, grantMany, showVouchers, wallet, exchangeShards, exchangeVouchers, promptExchange, cashIn,
     threat: { open: () => ThreatHand.open(), gacha: openThreatGacha, grant: grantThreat, prompt: promptThreat, play: playThreat, actor: threatActor } };
   const mod = game.modules.get(MOD);
   if (mod) mod.api = api;
